@@ -69,46 +69,56 @@ class TextBuffer:
 
 
 def parse_music(buff: TextBuffer) -> ast.Music:
-    groups = [parse_group(buff)]
-    while True:
-        told = buff.tell()
-        try:
-            parse_ch(buff, ";")
-            groups.append(parse_group(buff))
-        except ParserError:
-            buff.seek(told)
-            break
-    final = parse_final(buff)
+    root = parse_group(buff)
     parse_eof(buff)
-    return ast.Music(groups=groups, final=final)
+    return ast.Music(root=root)
 
 
 def parse_group(buff: TextBuffer) -> ast.Group:
-    mod = parse_mod(buff)
-    mtr = parse_mtr(buff)
-    bmp = parse_bmp(buff)
-    passages = [parse_passage(buff)]
+    items: list[ast.GroupItem] = []
+
     while True:
-        told = buff.tell()
-        try:
-            parse_ch(buff, ",")
-            passages.append(parse_passage(buff))
-        except ParserError:
-            buff.seek(told)
+        parse_ws(buff)
+        if not buff.peek(1):
             break
-    return ast.Group(mod=mod, mtr=mtr, bmp=bmp, passages=passages)
+
+        if peek_keyword(buff, "end"):
+            break
+        elif try_parse_keyword(buff, "group"):
+            name = parse_identifier(buff)
+            parse_eol(buff)
+            child = parse_group(buff)
+            parse_keyword(buff, "end")
+            parse_eol(buff)
+            items.append(ast.GroupDef(name=name, group=child))
+        elif try_parse_keyword(buff, "key"):
+            setting = ast.KeySetting(value=parse_mod(buff))
+            parse_eol(buff)
+            items.append(setting)
+        elif try_parse_keyword(buff, "meter"):
+            setting = ast.MeterSetting(value=parse_mtr(buff))
+            parse_eol(buff)
+            items.append(setting)
+        elif try_parse_keyword(buff, "tempo"):
+            setting = ast.TempoSetting(value=parse_bmp(buff))
+            parse_eol(buff)
+            items.append(setting)
+        elif try_parse_keyword(buff, "use"):
+            path = parse_path(buff)
+            parse_eol(buff)
+            items.append(ast.Use(path=tuple(path)))
+        else:
+            items.append(parse_measure(buff))
+
+    return ast.Group(items=items)
 
 
-def parse_passage(buff: TextBuffer) -> ast.Passage:
-    measures = [parse_measure(buff)]
-    while True:
-        told = buff.tell()
-        try:
-            measures.append(parse_measure(buff))
-        except ParserError:
-            buff.seek(told)
-            break
-    return ast.Passage(measures=measures)
+def parse_path(buff: TextBuffer) -> list[str]:
+    path = [parse_identifier(buff)]
+    while buff.peek(1) == ".":
+        buff.move(1)
+        path.append(parse_identifier(buff))
+    return path
 
 
 def parse_measure(buff: TextBuffer) -> ast.Measure:
@@ -245,21 +255,27 @@ def parse_aao(buff: TextBuffer) -> ast.AAO:
     return ast.AAO(alpha=alpha, accid=accid, octav=octav)
 
 
-def parse_mod(buff: TextBuffer) -> ast.Mode:
+def parse_mod(buff: TextBuffer) -> ast.Mode | ast.Inherit:
+    if try_parse_keyword(buff, "inherit"):
+        return ast.Inherit()
     sao = parse_sao(buff)
     parse_ch(buff, "=")
     aao = parse_aao(buff)
     return ast.Mode(sao=sao, aao=aao)
 
 
-def parse_mtr(buff: TextBuffer) -> ast.Metre:
+def parse_mtr(buff: TextBuffer) -> ast.Metre | ast.Inherit:
+    if try_parse_keyword(buff, "inherit"):
+        return ast.Inherit()
     n = parse_positive(buff)
     parse_ch(buff, "/")
     d = parse_positive(buff)
     return ast.Metre(n=n, d=d)
 
 
-def parse_bmp(buff: TextBuffer) -> int:
+def parse_bmp(buff: TextBuffer) -> int | ast.Inherit:
+    if try_parse_keyword(buff, "inherit"):
+        return ast.Inherit()
     return parse_positive(buff)
 
 
@@ -359,33 +375,6 @@ def parse_time(buff: TextBuffer) -> ast.Time:
     return ast.Time(und=und, dot=dot)
 
 
-def parse_final(buff: TextBuffer) -> list[int] | None:
-    told = buff.tell()
-    try:
-        return parse_ch(buff, "|")
-    except ParserError:
-        buff.seek(told)
-    told = buff.tell()
-    try:
-        return parse_order(buff)
-    except ParserError:
-        buff.seek(told)
-    raise buff.create_error()
-
-
-def parse_order(buff: TextBuffer) -> list[int]:
-    parse_ch(buff, ":")
-    nums = list[int]()
-    while True:
-        told = buff.tell()
-        try:
-            nums.append(parse_positive(buff))
-        except ParserError:
-            buff.seek(told)
-            break
-    return nums
-
-
 #################
 # Token parsers #
 #################
@@ -437,6 +426,11 @@ def parse_ch(buff: TextBuffer, char: str) -> None:
     buff.move(1)
 
 
+def parse_ws(buff: TextBuffer) -> None:
+    while buff.peek(1).isspace():
+        buff.move(1)
+
+
 def parse_eof(buff: TextBuffer) -> None:
     parse_ws(buff)
     buff.set_expected("<EOF>")
@@ -445,6 +439,58 @@ def parse_eof(buff: TextBuffer) -> None:
         raise buff.create_error()
 
 
-def parse_ws(buff: TextBuffer) -> None:
-    while buff.peek(1).isspace():
+def parse_eol(buff: TextBuffer) -> None:
+    while True:
+        char = buff.peek(1)
+        if not char:
+            return
+        if not char.isspace():
+            buff.set_expected("<EOL>")
+            raise buff.create_error()
         buff.move(1)
+        if char == "\n":
+            return
+
+
+def parse_identifier(buff: TextBuffer) -> str:
+    parse_ws(buff)
+    buff.set_expected("<identifier>")
+    char = buff.peek(1)
+    if not (char.isascii() and (char.isalpha() or char == "_")):
+        raise buff.create_error()
+    buff.move(1)
+    name = char
+    while True:
+        char = buff.peek(1)
+        if not (char.isascii() and (char.isalnum() or char == "_")):
+            break
+        buff.move(1)
+        name += char
+    return name
+
+
+def parse_keyword(buff: TextBuffer, keyword: str) -> None:
+    parse_ws(buff)
+    buff.set_expected(repr(keyword))
+    if buff.peek(len(keyword)) != keyword:
+        raise buff.create_error()
+    buff.move(len(keyword))
+
+
+def try_parse_keyword(buff: TextBuffer, keyword: str) -> bool:
+    try:
+        parse_keyword(buff, keyword)
+        return True
+    except ParserError:
+        return False
+
+
+def peek_keyword(buff: TextBuffer, keyword: str) -> bool:
+    told = buff.tell()
+    try:
+        parse_keyword(buff, keyword)
+        matched = True
+    except ParserError:
+        matched = False
+    buff.seek(told)
+    return matched

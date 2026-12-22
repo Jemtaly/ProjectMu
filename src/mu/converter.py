@@ -3,6 +3,7 @@ from fractions import Fraction
 from typing import TextIO
 
 from . import ast
+from . import semantic
 from .tone import Tone
 
 
@@ -28,76 +29,76 @@ ALPHA: dict[ast.Alpha, int] = {
 
 
 def flatten(music: ast.Music, output: TextIO = sys.stderr) -> list[Tone]:
-    unordered: dict[int, list[Tone]] = {}
-    i = 0
-    for group in music.groups:
-        sao = group.mod.sao
+    tones: list[Tone] = []
+    measure_num = 0
+
+    def expand(group: semantic.BoundGroup, caller: semantic.ActiveConfig) -> None:
+        nonlocal measure_num
+        config = group.bindings.resolve(caller)
+
+        for item in group.items:
+            if isinstance(item, ast.Setting):
+                config.set(item, caller)
+            elif isinstance(item, semantic.BoundUse):
+                expand(item.group, config)
+            else:
+                measure_num += 1
+                visit_measure(item, config)
+
+    def visit_measure(measure: ast.Measure, config: semantic.ActiveConfig) -> None:
+        resolved = config.require_complete()
+        mode = resolved.key
+        meter = resolved.meter
+        tempo = resolved.tempo
+
+        sao = mode.sao
         srn = SOLFA[sao.solfa] + (sao.accid if sao.accid is not None else 0) + sao.octav * 12
-        aao = group.mod.aao
+        aao = mode.aao
         arn = ALPHA[aao.alpha] + (aao.accid if aao.accid is not None else 0) + aao.octav * 12
         mod = arn - srn
-        bmp = group.bmp
-        mtr = group.mtr
-        mtn = mtr.n
-        mtd = mtr.d
-        mtr = Fraction(mtn, mtd)
-        for passage in group.passages:
-            i += 1
-            curr = unordered.setdefault(i, [])
-            j = 0
-            for measure in passage.measures:
-                j += 1
-                Accid: dict[ast.Solfa, int] = {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0}
-                ctr = Fraction(0)
+        mtd = meter.d
+        mtr = Fraction(meter.n, meter.d)
 
-                def visit(element: ast.Element, base: Fraction = Fraction(1, 4)):
-                    nonlocal ctr
-                    if isinstance(element, ast.TimedNote):
-                        note = element.note
-                        if isinstance(note, ast.SAO):
-                            if note.accid is not None:
-                                Accid[note.solfa] = note.accid
-                            rel = SOLFA[note.solfa] + Accid[note.solfa] + note.octav * 12
-                            curr.append(Tone(pitch=mod + rel))
-                        elif isinstance(note, ast.Rest):
-                            curr.append(Tone(pitch=None))
-                        elif isinstance(note, ast.Tied) and len(curr) == 0:
-                            output.write(f"Warning: A tied note is found at the beginning of Passage {i}, which is considered as a rest\n")
-                            curr.append(Tone(pitch=None))
-                        time = element.time
-                        time = Fraction(1, 2 ** time.und) * (2 - Fraction(1, 2 ** time.dot))
-                        time = time * base
-                        curr[-1].secs += time * 60 * mtd / bmp
-                        ctr += time
-                    else:
-                        if isinstance(element, ast.Rated):
-                            rat = element.ratio
-                            rtn = rat.n
-                            rtd = rat.d if rat.d is not None else 2 ** (rtn.bit_length() - 1)
-                            rat = Fraction(rtn, rtd)
-                            visit(element.inner, base / rat)
-                        elif isinstance(element, ast.Angled):
-                            for element in element.inners:
-                                visit(element, base / 2)
-                        elif isinstance(element, ast.Braced):
-                            for element in element.inners:
-                                visit(element, base)
+        accid: dict[ast.Solfa, int] = {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0}
+        ctr = Fraction(0)
 
-                for element in measure.elements:
-                    visit(element)
-                if ctr != mtr:
-                    output.write(f"Warning: Passage {i}, Measure {j} has wrong time signature, expected {mtr}, got {ctr}\n")
+        def visit(element: ast.Element, base: Fraction = Fraction(1, 4)):
+            nonlocal ctr
+            if isinstance(element, ast.TimedNote):
+                note = element.note
+                if isinstance(note, ast.SAO):
+                    if note.accid is not None:
+                        accid[note.solfa] = note.accid
+                    rel = SOLFA[note.solfa] + accid[note.solfa] + note.octav * 12
+                    tones.append(Tone(pitch=mod + rel))
+                elif isinstance(note, ast.Rest):
+                    tones.append(Tone(pitch=None))
+                elif isinstance(note, ast.Tied) and len(tones) == 0:
+                    output.write("Warning: A tied note is found at the beginning of the score, which is considered as a rest\n")
+                    tones.append(Tone(pitch=None))
+                note_time = element.time
+                duration = Fraction(1, 2 ** note_time.und) * (2 - Fraction(1, 2 ** note_time.dot))
+                duration *= base
+                tones[-1].secs += duration * 60 * mtd / tempo
+                ctr += duration
+            else:
+                if isinstance(element, ast.Rated):
+                    ratio = element.ratio
+                    ratio_n = ratio.n
+                    ratio_d = ratio.d if ratio.d is not None else 2 ** (ratio_n.bit_length() - 1)
+                    ratio_value = Fraction(ratio_n, ratio_d)
+                    visit(element.inner, base / ratio_value)
+                elif isinstance(element, ast.Angled):
+                    for inner in element.inners:
+                        visit(inner, base / 2)
+                elif isinstance(element, ast.Braced):
+                    for inner in element.inners:
+                        visit(inner, base)
 
-    if music.final is not None:
-        nums = music.final
-    else:
-        nums = unordered.keys()
+        for element in measure.elements:
+            visit(element)
+        if ctr != mtr:
+            output.write(f"Warning: Measure {measure_num} has wrong time signature, expected {mtr}, got {ctr}\n")
 
-    tones: list[Tone] = []
-    for num in nums:
-        if num not in unordered:
-            output.write(f"Warning: Passage {num} not found, skipping\n")
-        else:
-            tones.extend(unordered[num])
-
+    expand(semantic.bind_music(music), semantic.ActiveConfig())
     return tones

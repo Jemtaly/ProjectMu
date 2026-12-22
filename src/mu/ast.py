@@ -4,25 +4,46 @@ from typing import Literal
 
 Solfa = Literal["1", "2", "3", "4", "5", "6", "7"]
 Alpha = Literal["C", "D", "E", "F", "G", "A", "B"]
+ConfigName = Literal["key", "meter", "tempo"]
 
 
 @dataclass
 class Music:
-    groups: "list[Group]"
-    final: "list[int] | None"
+    root: "Group"
 
 
 @dataclass
 class Group:
-    mod: "Mode"
-    mtr: "Metre"
-    bmp: "int"
-    passages: "list[Passage]"
+    items: "list[GroupItem]"
 
 
 @dataclass
-class Passage:
-    measures: "list[Measure]"
+class KeySetting:
+    value: "Mode | Inherit"
+
+
+@dataclass
+class MeterSetting:
+    value: "Metre | Inherit"
+
+
+@dataclass
+class TempoSetting:
+    value: "int | Inherit"
+
+
+Setting = KeySetting | MeterSetting | TempoSetting
+
+
+@dataclass
+class GroupDef:
+    name: str
+    group: Group
+
+
+@dataclass
+class Use:
+    path: "tuple[str, ...]"
 
 
 @dataclass
@@ -52,13 +73,15 @@ class Rated:
     inner: "Element"
 
 
-Element = TimedNote | Braced | Angled | Rated
+@dataclass
+class Ratio:
+    n: int
+    d: "int | None"
 
 
 @dataclass
-class Ratio:
-    n: "int"
-    d: "int | None"
+class Inherit:
+    pass
 
 
 @dataclass
@@ -75,32 +98,36 @@ class Tied:
 class SAO:
     solfa: "Solfa"
     accid: "int | None"
-    octav: "int"
+    octav: int
 
 
 Note = Rest | Tied | SAO
+Element = TimedNote | Braced | Angled | Rated
 
 
 @dataclass
 class AAO:
     alpha: "Alpha"
     accid: "int | None"
-    octav: "int"
+    octav: int
 
 
 @dataclass
 class Mode:
-    sao: "SAO"
-    aao: "AAO"
+    sao: SAO
+    aao: AAO
 
 
 @dataclass
 class Metre:
-    n: "int"
-    d: "int"
+    n: int
+    d: int
 
 
 @dataclass
 class Time:
-    und: "int"
-    dot: "int"
+    und: int
+    dot: int
+
+
+GroupItem = Setting | GroupDef | Measure | Use
