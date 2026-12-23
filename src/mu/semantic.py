@@ -108,10 +108,12 @@ class DefinitionTable:
         self.by_path[path] = group
 
     def resolve(self, path: tuple[str, ...], scope: tuple[str, ...]) -> BoundGroup:
-        while scope:
+        while True:
             group = self.by_path.get(scope + path)
             if group is not None:
                 return group
+            if not scope:
+                break
             scope = scope[:-1]
         raise ValueError(f"Group not found: {'.'.join(path)}")
 
