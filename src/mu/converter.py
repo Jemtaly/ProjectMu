@@ -56,7 +56,7 @@ def flatten(music: ast.Music, output: TextIO = sys.stderr) -> list[Tone]:
         aao = mode.aao
         arn = ALPHA[aao.alpha] + (aao.accid if aao.accid is not None else 0) + aao.octav * 12
         mod = arn - srn
-        mtd = meter.d
+        sec = 60 * meter.d / tempo
         mtr = Fraction(meter.n, meter.d)
 
         accid: dict[ast.Solfa, int] = {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0}
@@ -79,7 +79,7 @@ def flatten(music: ast.Music, output: TextIO = sys.stderr) -> list[Tone]:
                 note_time = element.time
                 duration = Fraction(1, 2 ** note_time.und) * (2 - Fraction(1, 2 ** note_time.dot))
                 duration *= base
-                tones[-1].secs += duration * 60 * mtd / tempo
+                tones[-1].extend(duration * sec)
                 ctr += duration
             else:
                 if isinstance(element, ast.Rated):

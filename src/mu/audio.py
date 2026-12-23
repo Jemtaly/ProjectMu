@@ -35,8 +35,9 @@ class AudioSettings:
     sw: int
 
     def gen_wave(self, tone: Tone) -> bytes:
-        fw = np.linspace(0, tone.secs, int(self.sr * tone.secs))
-        bw = np.linspace(tone.secs, 0, int(self.sr * tone.secs))
+        secs = tone.total_secs
+        fw = np.linspace(0, secs, int(self.sr * secs))
+        bw = np.linspace(secs, 0, int(self.sr * secs))
         freq = 440.0 * 2 ** (tone.pitch / 12) if tone.pitch is not None else 0.0
         data = self.func(fw, freq) * np.fmin(np.fmin(fw / self.attack, bw / self.decay), 1.0) * self.volume
         return (np.int16(data * 32767) if self.sw == 2 else np.uint8(data * 127 + 128)).tobytes()
