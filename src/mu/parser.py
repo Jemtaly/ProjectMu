@@ -109,8 +109,13 @@ def parse_group(buff: TextBuffer) -> ast.Group:
 
 def parse_path(buff: TextBuffer) -> list[str]:
     path = [parse_identifier(buff)]
-    while buff.peek(1) == ".":
-        buff.move(1)
+    while True:
+        told = buff.tell()
+        try:
+            parse_ch(buff, ".")
+        except ParserError:
+            buff.seek(told)
+            break
         path.append(parse_identifier(buff))
     return path
 
