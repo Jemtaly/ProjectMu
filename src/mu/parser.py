@@ -78,8 +78,7 @@ def parse_group(buff: TextBuffer) -> ast.Group:
     items: list[ast.GroupItem] = []
 
     while True:
-        parse_ws(buff)
-        if not buff.peek():
+        if peek_eof(buff):
             break
         if peek_keyword(buff, "end"):
             break
@@ -421,34 +420,29 @@ def parse_ch(buff: TextBuffer, char: str) -> None:
     buff.move(1)
 
 
-def parse_ws(buff: TextBuffer) -> None:
-    while buff.peek(1).isspace():
-        buff.move(1)
-
-
-def parse_eof(buff: TextBuffer) -> None:
-    parse_ws(buff)
-    buff.set_expected("<EOF>")
-    read = buff.peek()
-    if read:
-        raise buff.create_error()
-
-
 def parse_identifier(buff: TextBuffer) -> str:
     parse_ws(buff)
     buff.set_expected("<identifier>")
     char = buff.peek(1)
-    if not (char.isascii() and (char.isalpha() or char == "_")):
+    if not (char.isalpha() or char == "_"):
         raise buff.create_error()
     buff.move(1)
     name = char
     while True:
         char = buff.peek(1)
-        if not (char.isascii() and (char.isalnum() or char == "_")):
+        if not (char.isalnum() or char == "_"):
             break
         buff.move(1)
         name += char
     return name
+
+
+def peek_keyword(buff: TextBuffer, keyword: str) -> bool:
+    told = buff.tell()
+    parse_ws(buff)
+    result = buff.peek(len(keyword)) == keyword
+    buff.seek(told)
+    return result
 
 
 def parse_keyword(buff: TextBuffer, keyword: str) -> None:
@@ -460,19 +454,31 @@ def parse_keyword(buff: TextBuffer, keyword: str) -> None:
 
 
 def try_parse_keyword(buff: TextBuffer, keyword: str) -> bool:
+    told = buff.tell()
     try:
         parse_keyword(buff, keyword)
         return True
     except ParserError:
+        buff.seek(told)
         return False
 
 
-def peek_keyword(buff: TextBuffer, keyword: str) -> bool:
+def peek_eof(buff: TextBuffer) -> bool:
     told = buff.tell()
-    try:
-        parse_keyword(buff, keyword)
-        matched = True
-    except ParserError:
-        matched = False
+    parse_ws(buff)
+    result = not buff.peek()
     buff.seek(told)
-    return matched
+    return result
+
+
+def parse_eof(buff: TextBuffer) -> None:
+    parse_ws(buff)
+    buff.set_expected("<EOF>")
+    read = buff.peek()
+    if read:
+        raise buff.create_error()
+
+
+def parse_ws(buff: TextBuffer) -> None:
+    while buff.peek(1).isspace():
+        buff.move(1)
