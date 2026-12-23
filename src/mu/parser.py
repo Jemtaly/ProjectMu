@@ -480,5 +480,10 @@ def parse_eof(buff: TextBuffer) -> None:
 
 
 def parse_ws(buff: TextBuffer) -> None:
-    while buff.peek(1).isspace():
-        buff.move(1)
+    while True:
+        while buff.peek(1).isspace():
+            buff.move(1)
+        if buff.peek(2) != "//":
+            return
+        while buff.peek(1) not in ("", "\n"):
+            buff.move(1)

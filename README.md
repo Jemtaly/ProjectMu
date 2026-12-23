@@ -106,7 +106,7 @@ define grace begin
 end
 
 use grace
-use grace
+use grace // 重复主题
 ```
 
 完整的 DSL 规格见 [docs/DSL-SPEC.md](docs/DSL-SPEC.md)。更多示例见 [examples](examples)。
