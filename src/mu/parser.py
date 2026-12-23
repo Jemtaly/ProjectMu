@@ -79,9 +79,8 @@ def parse_group(buff: TextBuffer) -> ast.Group:
 
     while True:
         parse_ws(buff)
-        if not buff.peek(1):
+        if not buff.peek():
             break
-
         if peek_keyword(buff, "end"):
             break
         elif try_parse_keyword(buff, "define"):
