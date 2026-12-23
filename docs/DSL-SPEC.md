@@ -156,12 +156,14 @@ tempo 137
 配置值的语法为：
 
 ```text
-key-value    ::= solfa "=" alpha accidental? octave-mark*
+key-value    ::= sao "=" aao
 meter-value  ::= positive "/" positive
 tempo-value  ::= positive
 solfa        ::= "1" | "2" | "3" | "4" | "5" | "6" | "7"
 alpha        ::= "A" | "B" | "C" | "D" | "E" | "F" | "G"
-accidental   ::= "@" | "#"+ | "b"+
+sao          ::= accidental? solfa octave-mark?
+aao          ::= alpha accidental? octave-mark?
+accidental   ::= "#"+ | "b"+ | "@"
 octave-mark  ::= "'"+ | ","+
 positive     ::= nonzero digit*
 nonzero      ::= "1".."9"
@@ -477,7 +479,6 @@ end
 element      ::= timed-note | braced | angled | rated
 timed-note   ::= note time
 note         ::= sao | rest | tied
-sao          ::= accidental? solfa octave-mark?
 rest         ::= "0"
 tied         ::= "-"
 time         ::= "_"* "."*
