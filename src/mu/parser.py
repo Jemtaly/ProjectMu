@@ -84,29 +84,25 @@ def parse_group(buff: TextBuffer) -> ast.Group:
 
         if peek_keyword(buff, "end"):
             break
-        elif try_parse_keyword(buff, "group"):
+        elif try_parse_keyword(buff, "define"):
             name = parse_identifier(buff)
-            parse_eol(buff)
+            parse_keyword(buff, "begin")
             child = parse_group(buff)
             parse_keyword(buff, "end")
-            parse_eol(buff)
             items.append(ast.GroupDef(name=name, group=child))
+        elif try_parse_keyword(buff, "scope"):
+            parse_keyword(buff, "begin")
+            child = parse_group(buff)
+            parse_keyword(buff, "end")
+            items.append(ast.Scope(group=child))
         elif try_parse_keyword(buff, "key"):
-            setting = ast.KeySetting(value=parse_mod(buff))
-            parse_eol(buff)
-            items.append(setting)
+            items.append(ast.KeySetting(value=parse_mod(buff)))
         elif try_parse_keyword(buff, "meter"):
-            setting = ast.MeterSetting(value=parse_mtr(buff))
-            parse_eol(buff)
-            items.append(setting)
+            items.append(ast.MeterSetting(value=parse_mtr(buff)))
         elif try_parse_keyword(buff, "tempo"):
-            setting = ast.TempoSetting(value=parse_bmp(buff))
-            parse_eol(buff)
-            items.append(setting)
+            items.append(ast.TempoSetting(value=parse_bmp(buff)))
         elif try_parse_keyword(buff, "use"):
-            path = parse_path(buff)
-            parse_eol(buff)
-            items.append(ast.Use(path=tuple(path)))
+            items.append(ast.Use(path=tuple(parse_path(buff))))
         else:
             items.append(parse_measure(buff))
 
@@ -437,19 +433,6 @@ def parse_eof(buff: TextBuffer) -> None:
     read = buff.peek()
     if read:
         raise buff.create_error()
-
-
-def parse_eol(buff: TextBuffer) -> None:
-    while True:
-        char = buff.peek(1)
-        if not char:
-            return
-        if not char.isspace():
-            buff.set_expected("<EOL>")
-            raise buff.create_error()
-        buff.move(1)
-        if char == "\n":
-            return
 
 
 def parse_identifier(buff: TextBuffer) -> str:

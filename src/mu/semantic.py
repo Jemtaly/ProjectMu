@@ -1,8 +1,6 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from . import ast
-
-RESERVED_NAMES = {"group", "use", "end", "key", "meter", "tempo", "inherit"}
 
 
 @dataclass
@@ -72,92 +70,81 @@ class ResolvedConfig:
     tempo: int
 
 
-def resolve_key(value: ast.Mode | ast.Inherit, inherited: ast.Mode | None) -> ast.Mode:
+def resolve_key(value: ast.Mode | ast.Inherit, inherited: ast.Mode | None) -> ast.Mode | None:
     if isinstance(value, ast.Inherit):
-        if inherited is None:
-            raise ValueError("Configuration 'key' is not available at call site")
         return inherited
     return value
 
 
-def resolve_meter(value: ast.Metre | ast.Inherit, inherited: ast.Metre | None) -> ast.Metre:
+def resolve_meter(value: ast.Metre | ast.Inherit, inherited: ast.Metre | None) -> ast.Metre | None:
     if isinstance(value, ast.Inherit):
-        if inherited is None:
-            raise ValueError("Configuration 'meter' is not available at call site")
         return inherited
     return value
 
 
-def resolve_tempo(value: int | ast.Inherit, inherited: int | None) -> int:
+def resolve_tempo(value: int | ast.Inherit, inherited: int | None) -> int | None:
     if isinstance(value, ast.Inherit):
-        if inherited is None:
-            raise ValueError("Configuration 'tempo' is not available at call site")
         return inherited
     return value
-
-
-@dataclass
-class BoundUse:
-    group: "BoundGroup"
 
 
 @dataclass
 class BoundGroup:
     bindings: ConfigBindings
-    items: "list[ast.Setting | ast.Measure | BoundUse]"
+    items: "list[ast.Setting | ast.Measure | BoundGroup]"
 
 
 @dataclass
-class GroupReference:
-    group: BoundGroup
-    scope: "Scope"
+class DefinitionTable:
+    by_path: dict[tuple[str, ...], BoundGroup] = field(default_factory=lambda: {})
+    declared_paths: set[tuple[str, ...]] = field(default_factory=lambda: set())
 
+    def reserve(self, path: tuple[str, ...]) -> None:
+        if path in self.declared_paths:
+            raise ValueError(f"Duplicate group name: {'.'.join(path)}")
+        self.declared_paths.add(path)
 
-@dataclass
-class Scope:
-    groups: "dict[str, GroupReference]"
+    def add(self, path: tuple[str, ...], group: BoundGroup) -> None:
+        self.by_path[path] = group
+
+    def resolve(self, path: tuple[str, ...], scope: tuple[str, ...]) -> BoundGroup:
+        while scope:
+            group = self.by_path.get(scope + path)
+            if group is not None:
+                return group
+            scope = scope[:-1]
+        raise ValueError(f"Group not found: {'.'.join(path)}")
 
 
 def bind_music(music: ast.Music) -> BoundGroup:
-    root, _ = bind_group(music.root, ConfigBindings(), True)
+    root = bind_group(music.root, ConfigBindings(), (), DefinitionTable())
     return root
 
 
 def bind_group(
     group: ast.Group,
     bindings: ConfigBindings,
-    root: bool = False,
-) -> tuple[BoundGroup, Scope]:
+    path: tuple[str, ...],
+    table: DefinitionTable,
+) -> BoundGroup:
     active = bindings.copy()
-    items: list[ast.Setting | ast.Measure | BoundUse] = []
-    groups: dict[str, GroupReference] = {}
+    items: list[ast.Setting | ast.Measure | BoundGroup] = []
 
     for item in group.items:
         if isinstance(item, ast.Setting):
             active.set(item)
             items.append(item)
         elif isinstance(item, ast.GroupDef):
-            if item.name in RESERVED_NAMES or (root and item.name == "main"):
-                raise ValueError(f"Invalid group name: {item.name}")
-            if item.name in groups:
-                raise ValueError(f"Duplicate group name: {item.name}")
-            child, scope = bind_group(item.group, active.copy())
-            groups[item.name] = GroupReference(group=child, scope=scope)
+            child_path = (*path, item.name)
+            table.reserve(child_path)
+            child = bind_group(item.group, active.copy(), child_path, table)
+            table.add(child_path, child)
+        elif isinstance(item, ast.Scope):
+            child = bind_group(item.group, active.copy(), path, table)
+            items.append(child)
         elif isinstance(item, ast.Use):
-            target = resolve_path(groups, item.path)
-            items.append(BoundUse(group=target))
+            items.append(table.resolve(item.path, path))
         else:
             items.append(item)
 
-    return BoundGroup(bindings=bindings.copy(), items=items), Scope(groups=groups)
-
-
-def resolve_path(groups: dict[str, GroupReference], path: tuple[str, ...]) -> BoundGroup:
-    reference = groups.get(path[0])
-    if reference is None:
-        raise ValueError(f"Group not found: {'.'.join(path)}")
-    for name in path[1:]:
-        reference = reference.scope.groups.get(name)
-        if reference is None:
-            raise ValueError(f"Group not found: {'.'.join(path)}")
-    return reference.group
+    return BoundGroup(bindings=bindings.copy(), items=items)

@@ -42,6 +42,11 @@ class GroupDef:
 
 
 @dataclass
+class Scope:
+    group: Group
+
+
+@dataclass
 class Use:
     path: "tuple[str, ...]"
 
@@ -130,4 +135,4 @@ class Time:
     dot: int
 
 
-GroupItem = Setting | GroupDef | Measure | Use
+GroupItem = Setting | GroupDef | Scope | Use | Measure

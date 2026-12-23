@@ -1,7 +1,7 @@
 meter 3/4
 tempo 88
 
-group grace_melody
+define grace_melody begin
   key inherit
 
   <5,1> |

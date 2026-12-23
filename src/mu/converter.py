@@ -39,8 +39,8 @@ def flatten(music: ast.Music, output: TextIO = sys.stderr) -> list[Tone]:
         for item in group.items:
             if isinstance(item, ast.Setting):
                 config.set(item, caller)
-            elif isinstance(item, semantic.BoundUse):
-                expand(item.group, config)
+            elif isinstance(item, semantic.BoundGroup):
+                expand(item, config)
             else:
                 measure_num += 1
                 visit_measure(item, config)

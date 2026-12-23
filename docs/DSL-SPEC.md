@@ -2,16 +2,16 @@
 
 版本：1.0（设计规范）
 
-本文定义 ProjectMu 乐谱 DSL 的结构语法、配置作用域、`group` 定义与引用规则，以及乐谱内容的基本语义。除非另有说明，本文中的“必须”表示规范要求，“不得”表示规范禁止。
+本文定义 ProjectMu 乐谱 DSL 的结构语法、配置作用域、`define` 定义、`scope` 即时作用域与 `use` 引用规则，以及乐谱内容的基本语义。除非另有说明，本文中的“必须”表示规范要求，“不得”表示规范禁止。
 
 ## 1. 设计目标
 
 本 DSL 采用以下模型：
 
-1. 整个文件是一个隐式的根 `group`，其名称为 `main`，用户不需要也不得显式写出 `group main`。
-2. `group` 是唯一的组合与作用域抽象。
-3. 一个 `group` 是有序项目序列。项目可以是配置修改、子 `group` 定义、小节或 `use` 引用。
-4. 子 `group` 定义是声明项目，不直接加入输出序列；只有被 `use` 引用时才会展开。
+1. 整个文件是一个隐式的根 `group`，用户不需要显式写出外层 group。
+2. group 是唯一的组合与作用域抽象；`define` 为其命名定义形式，`scope` 为其即时展开形式。
+3. 一个 `group` 是有序项目序列。项目可以是配置修改、子 `define` 定义、`scope`、小节或 `use` 引用。
+4. `define` 是声明项目，不直接加入输出序列；只有被 `use` 引用时才会展开。
 5. 配置修改从出现位置开始生效，直到当前 `group` 结束或该配置项再次被修改。
 6. 配置可以是定义位置捕获的值，也可以显式要求在调用位置从调用环境取得。
 7. `use` 是有序项目，因此可以自然地与小节混写。
@@ -32,37 +32,25 @@ use verse.chorus
 
 ### 2.2 空白
 
-空格、制表符和空行没有音乐语义。它们可以用于分隔词法单元和改善排版。
+空格、制表符和换行都可以分隔词法单元。换行不是语句结束符，任何语句都不要求独占一行，文件末尾也不要求换行。
 
-结构语句的关键字仍必须位于一行的开始（允许前置空白），但关键字与其参数之间的空白可以包含换行。例如，下面的写法合法：
+以下两种写法等价：
 
 ```mu
-key
-1=G
+key 1=G meter 4/4 tempo 120 define verse begin 1 2 3 4 | end use verse scope begin tempo 96 use verse end 5 6 7 - |
+```
 
-use
-verse
-
-group
-verse
+```mu
+key 1=G meter 4/4 tempo 120
+define verse begin
   1 2 3 4 |
 end
-```
-
-结构语句完成后仍以换行或文件结束作为边界。但是，结构语句不能插入一个尚未结束的小节。因此，下面的写法无效：
-
-```mu
-1 2 3 | use verse
-```
-
-必须写成：
-
-```mu
-1 2 3 |
 use verse
+scope begin tempo 96 use verse end
+5 6 7 - |
 ```
 
-小节内容可以跨越多行；其中的换行只作为空白处理。小节由 `|` 明确结束。
+小节由 `|` 结束，换行不能替代小节线。`1 2 3 - | use verse` 合法，`1 2 use verse 3 - |` 不合法。
 
 ### 2.3 注释
 
@@ -99,10 +87,12 @@ path ::= identifier ("." identifier)*
 
 ### 3.3 保留关键字
 
-以下单词在结构语句行首具有特殊含义，不得作为同一作用域中的 group 名称：
+以下单词在结构语句中具有特殊含义，不得作为 group 名称：
 
 ```text
-group
+define
+begin
+scope
 use
 end
 key
@@ -110,8 +100,6 @@ meter
 tempo
 inherit
 ```
-
-根 group 的内部名称为 `main`，仅用于实现和错误信息。源文件不得通过 `group main` 重新定义根 group。
 
 ## 4. 文件结构
 
@@ -122,6 +110,7 @@ inherit
 ```text
 group-item ::= config-statement
              | group-definition
+             | scope
              | measure
              | use-statement
 ```
@@ -132,14 +121,14 @@ group-item ::= config-statement
 document ::= group-item*
 ```
 
-项目按源文件顺序排列。配置修改和 `group` 定义是声明项目；`measure` 和 `use-statement` 是输出项目。结构语句以换行结束。文件末尾可以没有额外换行。
+项目按源文件顺序排列。配置修改和 `define` 定义是声明项目；`measure`、`scope` 和 `use-statement` 是输出项目。
 
 ### 4.2 配置语句
 
 ```text
-config-statement ::= "key"   (key-value | "inherit") EOL
-                   | "meter" (meter-value | "inherit") EOL
-                   | "tempo" (tempo-value | "inherit") EOL
+config-statement ::= "key"   (key-value | "inherit")
+                   | "meter" (meter-value | "inherit")
+                   | "tempo" (tempo-value | "inherit")
 ```
 
 本规范使用以下名称：
@@ -176,34 +165,50 @@ nonzero      ::= "1".."9"
 
 `key-value` 中的升号或降号可以重复出现，但同一个值中不得混用升号和降号；还原号最多出现一次。八度标记可以重复出现，但不得混用撇号和逗号。例如 `1=F#`、`6=Cb`、`1=F##` 和 `1=C'` 都是合法形式。`key`、`meter` 和 `tempo` 只能使用与各自语句对应的值类型。
 
-### 4.3 group 定义
+### 4.3 define 定义
 
 ```text
-group-definition ::= "group" identifier EOL
-                     group-item*
-                     "end" EOL?
+group-definition ::= "define" identifier "begin" group-item* "end"
 ```
-
-`group` 与 `identifier` 之间允许换行；`group` 的定义仍必须由同一层级的 `end` 结束。
 
 示例：
 
 ```mu
-group verse
+define verse begin
   1 2 3 4 |
   5 6 7 1' |
 end
 ```
 
-`end` 结束最近开始的 `group`。根 group 由文件隐式提供，文件中不得出现 `end` 来结束根 group。
+`end` 结束最近开始的 `define` 或 `scope`。根 group 由文件隐式提供，文件中不得出现 `end` 来结束根 group。
 
-### 4.4 group 引用
+### 4.4 scope 作用域
 
 ```text
-use-statement ::= "use" path EOL
+scope ::= "scope" "begin" group-item* "end"
 ```
 
-`use` 与 `path` 之间允许换行。
+`scope` 与 `define` 使用相同的 group 内容和配置规则，但没有名称，也不会登记到全局定义表。它会在当前位置立即展开；其中的配置修改只在 `scope` 内有效，离开 `end` 后恢复调用者配置。
+
+```mu
+key 1=C
+1 2 3 |
+
+scope begin
+  key 1=G
+  4 5 6 |
+end
+
+7 1' 2' |
+```
+
+上例中第一个和第三个小节使用 `1=C`，`scope` 内的小节使用 `1=G`。
+
+### 4.5 group 引用
+
+```text
+use-statement ::= "use" path
+```
 
 示例：
 
@@ -214,9 +219,9 @@ use verse.chorus
 
 `use` 必须作为独立语句出现，不得插入一个尚未结束的小节中。使用 `use` 之前，前面的乐谱内容必须已经形成完整的小节。
 
-### 4.5 小节
+### 4.6 小节
 
-小节与 `use-statement` 在 group 项目序列中处于同一层级：
+小节、`scope` 与 `use-statement` 在 group 项目序列中处于同一层级：
 
 ```text
 measure ::= element+ "|"
@@ -224,53 +229,59 @@ measure ::= element+ "|"
 
 小节可以跨越多行，但不得包含结构语句。`|` 是小节的结束标记；每个小节都是当前 group 项目序列中的一个独立项目。
 
-## 5. group 作用域与可见性
+## 5. group 定义与可见性
 
-### 5.1 作用域
+### 5.1 全局定义表
 
-每个 group 拥有独立作用域。group 定义在其父 group 的作用域中注册。
+每个命名 group 由从根 group 开始的完整路径唯一标识，例如 `phrases.A`。所有定义按完整路径登记在同一张全局定义表中。
 
-group 只有在完整定义结束之后才可被引用。因此，定义顺序有意义：
-
-```mu
-group main_part
-  1 2 3 |
-end
-
-use main_part
-```
-
-下面的写法无效，因为引用出现在定义之前：
-
-```mu
-use main_part
-
-group main_part
-  1 2 3 |
-end
-```
+每层 `define` 为路径增加一个名称。匿名的 `scope` 隔离配置，但不增加路径层级。
 
 ### 5.2 路径引用
 
-当前作用域可以引用当前作用域中已经完成定义的 group，也可以使用限定路径引用任意层级的子作用域：
+`use` 从其在源文件中所在的 group 开始查找，逐级向外直到根 group。每一层都将该层的完整路径与 `use` 给出的整条路径拼接，选择第一个已完成定义的匹配项。若所有层级都没有匹配项，则报错。
+
+例如，在 `A.B` 中写 `use C.D`，依次查找 `A.B.C.D`、`A.C.D`、`C.D`。仅找到 `A.B.C` 不会阻止继续查找。引用在定义时绑定，不随调用位置改变。
 
 ```mu
-group verse
-  group chorus
-    1 2 3 |
-  end
+key 1=C meter 4/4 tempo 120
+define motif begin 1 2 3 - | end
+define verse begin
+  use motif
+  define motif begin 4 5 6 - | end
+  define ending begin use motif end
+  use ending
 end
 
-use verse.chorus
+use verse
+use verse.motif
 ```
 
-路径的每个组成部分都必须是前一个 group 中已经完成定义的直接子 group。
+`verse` 中第一次 `use motif` 时，`verse.motif` 尚未定义，因此引用根层的 `motif`。`verse.ending` 中的 `use motif` 则引用上一层的 `verse.motif`。最终输出为 `1 2 3 - | 4 5 6 - | 4 5 6 - |`。
 
-本规范不定义隐式的全局搜索。裸名称不会自动搜索所有后代作用域，也不会自动向父作用域回溯。需要跨层级引用时必须写出路径。
+### 5.3 定义顺序、重名与循环
 
-### 5.3 重名与循环
+group 只有在整个定义（包括对应的 `end`）完成后才加入全局定义表。因此，`use` 只能引用源文件中当前位置之前已经完整定义的 group。定义顺序有意义：
 
-同一作用域中不得定义两个同名 group。不同作用域可以使用相同名称，但必须使用路径消除歧义。
+```mu
+define A begin
+  1 2 3 |
+end
+
+use A
+```
+
+下面的写法无效，因为 `A` 尚未完成定义：
+
+```mu
+use A
+
+define A begin
+  1 2 3 |
+end
+```
+
+同一个完整路径不得定义两次。不同路径可以使用相同的最后一级名称，例如 `phrases.A` 和 `themes.A`。
 
 group 引用不得形成循环。以下情况必须报错：`A -> A`、`A -> B -> A`。
 
@@ -292,14 +303,14 @@ key 1=G
 
 配置修改不会影响前面的语句，也不会自动影响其他无关 group。
 
-### 6.2 group 定义的配置捕获
+### 6.2 define 定义的配置捕获
 
-group 定义在 `group` 标题出现的位置捕获当前配置环境。捕获的是配置绑定表达式，而不是某个调用位置之后的动态状态；该 group 定义体内部的后续配置修改不改变这组外部捕获的绑定。
+`define` 在 `begin` 出现的位置捕获当前配置环境。捕获的是配置绑定表达式，而不是某个调用位置之后的动态状态；该定义体内部的后续配置修改不改变这组外部捕获的绑定。
 
 ```mu
 key 1=C
 
-group riff
+define riff begin
   1 2 3 |
 end
 
@@ -316,7 +327,7 @@ use riff
 例如：
 
 ```mu
-group melody
+define melody begin
   key inherit
   meter inherit
   tempo inherit
@@ -365,12 +376,12 @@ CallerValue(name)    从调用者环境取得 name
 ```mu
 // 捕获定义位置的值
 key 1=C
-group fixed
+define fixed begin
   1 2 3 |
 end
 
 // 绑定每次调用的位置
-group reusable
+define reusable begin
   key inherit
   1 2 3 |
 end
@@ -389,9 +400,10 @@ end
 一个 group 的输出序列由其项目按文本顺序展开得到：
 
 1. 配置语句改变当前有效配置，但不产生输出项目；
-2. group 定义注册一个可复用定义，但不产生输出项目；
-3. 小节按照当前有效配置加入输出序列；
-4. `use` 在当前位置递归展开目标 group，并将目标 group 展开的全部小节插入当前位置。
+2. `define` 注册一个可复用定义，但不产生输出项目；
+3. `scope` 在当前位置立即展开其内容，其中的配置修改只在该 scope 内有效；
+4. 小节按照当前有效配置加入输出序列；
+5. `use` 在当前位置递归展开目标 group，并将目标 group 展开的全部小节插入当前位置。
 
 例如：
 
@@ -414,16 +426,16 @@ use chorus
 
 两次展开的输出相邻，但配置解析分别以各自的调用位置为准。
 
-### 7.3 group 定义与 group 输出的区别
+### 7.3 define 与 scope 的输出区别
 
-下面的 `intro` 和 `verse` 只声明可复用内容，不会把其中的小节自动加入根 group 的输出序列：
+下面的 `intro` 和 `verse` 只声明可复用内容，不会把其中的小节自动加入根 group 的输出序列；`scope` 则会立即产生输出：
 
 ```mu
-group intro
+define intro begin
   1 2 3 |
 end
 
-group verse
+define verse begin
   4 5 6 |
 end
 ```
@@ -433,6 +445,12 @@ end
 ```mu
 use intro
 use verse
+```
+
+```mu
+scope begin
+  7 1' 2' |
+end
 ```
 
 ## 8. 乐谱语法
@@ -490,12 +508,12 @@ ratio        ::= "[" positive (":" positive)? "]"
 
 ### 8.4 组合元素
 
-```text
-<...>        将内部所有元素的时值减半
-{...}        按原时值顺序组合内部元素
-[n]element  将 element 作为 n 连音
-[n:d]element 指定 n 连音对应 d 个基础单位
-```
+| 语法 | 含义 |
+| --- | --- |
+| `<...>` | 将内部所有元素的时值减半 |
+| `{...}` | 按原时值顺序组合内部元素 |
+| `[n]element` | 将 element 作为 n 连音 |
+| `[n:d]element` | 指定 n 连音对应 d 个基础单位 |
 
 例如：
 
@@ -508,34 +526,21 @@ ratio        ::= "[" positive (":" positive)? "]"
 
 `<...>`、`{...}` 和 `[n]...` 可以嵌套。
 
-### 8.5 结构符号的职责
-
-在新 DSL 中：
-
-| 符号 | 职责 |
-| --- | --- |
-| `|` | 乐谱小节线 |
-| `,` | 音符降八度标记 |
-| `:` | 连音比例中的分隔符，例如 `[7:4]` |
-| `.` | 音符附点 |
-| `;` | 不是本规范中的结构符号 |
-
 ## 9. 错误条件
 
 实现必须拒绝或明确报告以下错误：
 
-1. 未闭合的 `group`；
+1. 未闭合的 `define` 或 `scope`；
 2. 根作用域中的多余 `end`；
-3. group 名称重复；
+3. group 完整路径重复；
 4. `use` 引用未定义或尚未完成定义的 group；
 5. group 路径中存在不存在的中间节点；
 6. 循环引用；
-7. 结构语句与乐谱内容出现在同一行；
-8. `use` 或配置修改出现在未结束的小节中；
-9. 配置值格式错误；
-10. `inherit` 无法从直接调用者环境解析；
-11. 输出小节缺少 `key`、`meter` 或 `tempo`；
-12. 小节时值与 `meter` 不匹配。
+7. 结构语句出现在未结束的小节中；
+8. 配置值格式错误；
+9. `inherit` 无法从直接调用者环境解析；
+10. 输出小节缺少 `key`、`meter` 或 `tempo`；
+11. 小节时值与 `meter` 不匹配。
 
 错误消息应包含源文件名称、行号和列号；引用错误还应包含完整的 group 路径。
 
@@ -546,12 +551,12 @@ key 1=G
 meter 4/4
 tempo 137
 
-group verse
+define verse begin
   1 2 3 4 |
   5 6 7 1' |
 end
 
-group chorus
+define chorus begin
   key inherit
   meter inherit
   tempo inherit

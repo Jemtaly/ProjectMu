@@ -93,14 +93,14 @@ mu -t sn 'examples/Bad Apple!!.μ'
 
 ### 示例
 
-配置语句和 `group` 定义按源文件顺序组成乐谱，`use` 会在当前位置展开对应的 group：
+配置语句和 `define` 定义按源文件顺序组成乐谱，`use` 会在当前位置展开对应的 group：
 
 ```mu
 key 1=G
 meter 3/4
 tempo 88
 
-group grace
+define grace begin
   0 0 <5,1> |
   1 - [3]<321> | 3 - <32> | 1 - 6, |
 end
