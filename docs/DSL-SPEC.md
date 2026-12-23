@@ -37,16 +37,21 @@ use verse.chorus
 以下两种写法等价：
 
 ```mu
-key 1=G meter 4/4 tempo 120 define verse begin 1 2 3 4 | end use verse scope begin tempo 96 use verse end 5 6 7 - |
+key 1=G meter 4/4 define verse begin 1 2 3 4 | end tempo 120 use verse scope begin tempo 96 use verse end 5 6 7 - |
 ```
 
 ```mu
-key 1=G meter 4/4 tempo 120
+key 1=G meter 4/4
 define verse begin
   1 2 3 4 |
 end
+
+tempo 120
 use verse
-scope begin tempo 96 use verse end
+scope begin
+  tempo 96
+  use verse
+end
 5 6 7 - |
 ```
 
