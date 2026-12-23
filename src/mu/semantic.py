@@ -7,9 +7,9 @@ from . import ast
 class ConfigBindings:
     """Configuration captured by a group definition."""
 
-    key: ast.Mode | ast.Inherit | None = None
-    meter: ast.Metre | ast.Inherit | None = None
-    tempo: int | ast.Inherit | None = None
+    key: ast.Mode | ast.Inherit = field(default_factory=ast.Inherit)
+    meter: ast.Metre | ast.Inherit = field(default_factory=ast.Inherit)
+    tempo: int | ast.Inherit = field(default_factory=ast.Inherit)
 
     def copy(self) -> "ConfigBindings":
         return ConfigBindings(key=self.key, meter=self.meter, tempo=self.tempo)
@@ -25,12 +25,9 @@ class ConfigBindings:
 
     def resolve(self, caller: "ActiveConfig") -> "ActiveConfig":
         active = ActiveConfig()
-        if self.key is not None:
-            active.key = resolve_key(self.key, caller.key)
-        if self.meter is not None:
-            active.meter = resolve_meter(self.meter, caller.meter)
-        if self.tempo is not None:
-            active.tempo = resolve_tempo(self.tempo, caller.tempo)
+        active.key = resolve_key(self.key, caller.key)
+        active.meter = resolve_meter(self.meter, caller.meter)
+        active.tempo = resolve_tempo(self.tempo, caller.tempo)
         return active
 
 

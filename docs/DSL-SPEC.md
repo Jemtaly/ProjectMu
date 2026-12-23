@@ -13,7 +13,7 @@
 3. 一个 `group` 是有序项目序列。项目可以是配置修改、子 `define` 定义、`scope`、小节或 `use` 引用。
 4. `define` 是声明项目，不直接加入输出序列；只有被 `use` 引用时才会展开。
 5. 配置修改从出现位置开始生效，直到当前 `group` 结束或该配置项再次被修改。
-6. 配置可以是定义位置捕获的值，也可以显式要求在调用位置从调用环境取得。
+6. 每个配置项的初始绑定都是 `inherit`。group 捕获定义位置的绑定：具体值保持不变，`inherit` 在每次展开时取直接调用者的值。
 7. `use` 是有序项目，因此可以自然地与小节混写。
 
 例如，以下内容的输出小节顺序就是“第一个小节、`verse.chorus` 展开的内容、第二个小节”：
@@ -290,9 +290,12 @@ group 引用不得形成循环。以下情况必须报错：`A -> A`、`A -> B -
 
 ### 6.1 顺序生效
 
-配置修改从出现位置开始影响后续语句：
+根 group 开始时，`key`、`meter` 和 `tempo` 的绑定均为 `inherit`。三个配置项相互独立。配置语句只修改同名项，从出现位置起影响当前 group 中后续的小节、定义和调用：
 
 ```mu
+meter 3/4
+tempo 120
+
 key 1=C
 1 2 3 |
 
@@ -302,61 +305,52 @@ key 1=G
 
 前一个小节使用 `1=C`，后一个小节使用 `1=G`。
 
-配置修改不会影响前面的语句，也不会自动影响其他无关 group。
-
 ### 6.2 define 定义的配置捕获
 
-`define` 在 `begin` 出现的位置捕获当前配置环境。捕获的是配置绑定表达式，而不是某个调用位置之后的动态状态；该定义体内部的后续配置修改不改变这组外部捕获的绑定。
+`define` 捕获定义位置各配置项的绑定，作为该 group 的入口绑定。嵌套定义沿用同一规则。进入子 group 时不会把各项重新设为 `inherit`。
 
 ```mu
-key 1=C
+meter 4/4
+tempo 120
 
-define riff begin
-  1 2 3 |
-end
-
-key 1=G
-use riff
-```
-
-`riff` 使用 `1=C`，因为它是在 `key 1=G` 之前定义的。定义声明不加入输出序列，上例只有最后的 `use riff` 会展开 `riff` 的小节。
-
-### 6.3 调用位置继承
-
-配置项可以显式写成 `inherit`：
-
-例如：
-
-```mu
 define melody begin
-  key inherit
-  meter inherit
-  tempo inherit
-
   1 2 3 4 |
 end
 
-key 1=D
-meter 4/4
+key 1=C
+use melody
+
+key 1=G
 tempo 96
 use melody
 ```
 
-`melody` 在这次调用中使用 `1=D`、`4/4` 和 `96`。
+定义 `melody` 时尚未设置 `key`，因此它捕获的是 `key inherit`。两次展开分别使用 `1=C` 和 `1=G`。而 `meter` 和 `tempo` 已有具体值，两次展开都使用 `4/4` 和 `120`。
 
-`inherit` 的含义是：在该 group 被 `use` 的瞬间，从直接调用者的有效配置环境中取得同名配置项。调用者之后的配置修改不影响已经开始的这次调用。
+### 6.3 显式继承
+
+当某项已有具体值时，可以用 `inherit` 恢复从直接调用者取值。直接调用者是执行本次 `use` 的 group，不一定是包含该定义的 group。
 
 ```mu
+key 1=C
+meter 3/4
+tempo 120
+
+define phrase begin
+  1 2 3 |
+  key inherit
+  1 2 3 |
+end
+
 key 1=G
-use melody
-key 1=D
+use phrase
 ```
 
-上面的 `melody` 使用 `1=G`。
+第一个小节使用定义位置的 `1=C`，第二个小节使用调用位置的 `1=G`。若在 `key inherit` 之后定义子 group，子 group 捕获的是 `inherit`，不是这次展开得到的 `1=G`。
 
 ### 6.4 绑定表达式规则
 
-每个配置项在 group 定义中保存为以下两种绑定之一：
+每个配置项的绑定只有两种形式：
 
 ```text
 Literal(value)       固定字面值
@@ -365,34 +359,17 @@ CallerValue(name)    从调用者环境取得 name
 
 规则如下：
 
-1. `key 1=C` 保存为 `Literal(1=C)`。
-2. `key inherit` 保存为 `CallerValue(key)`。
-3. group 定义在声明点捕获当前作用域中的绑定表达式。
-4. group 被调用时，`Literal` 直接生效，`CallerValue` 从直接调用者的有效环境解析。
-5. group 内部后续的配置语句会覆盖此前的同名配置，并从该语句位置起生效。
-6. 配置项没有值，或 `inherit` 无法从调用环境解析时，必须报错，不得静默使用任意默认值。
-
-这个规则使以下两种意图明确区分：
-
-```mu
-// 捕获定义位置的值
-key 1=C
-define fixed begin
-  1 2 3 |
-end
-
-// 绑定每次调用的位置
-define reusable begin
-  key inherit
-  1 2 3 |
-end
-```
+1. 根 group 中每一项 `name` 的初始绑定为 `CallerValue(name)`。
+2. 指定具体值将该项绑定改为 `Literal(value)`，指定 `inherit` 将其改为 `CallerValue(name)`。
+3. `define` 和 `scope` 均捕获当前位置的绑定。`define` 在每次 `use` 时展开，`scope` 以所在 group 为直接调用者立即展开。
+4. 展开时，入口绑定和后续配置语句均按同一规则求值：`Literal` 取指定值，`CallerValue` 取本次调用开始时直接调用者的同名有效值。
+5. group 内的配置修改不改变调用者的配置，也不改变该 group 下次展开时的入口绑定。
 
 ### 6.5 配置完整性
 
-每个输出小节都必须有完整的 `key`、`meter` 和 `tempo` 有效值。
+根 group 没有调用者，其初始有效配置为空。若直接调用者的某项没有有效值，继承该项的结果也没有有效值，不再向上查找。此时仍可在后续语句中设置该项。
 
-实现必须在生成音频前检查所有展开结果。缺少配置、无法解析 `inherit` 或配置值格式错误都属于错误，不得输出部分音频。
+配置完整性以输出小节为检查单位。展开到小节时，`key`、`meter` 和 `tempo` 必须都有有效值，否则必须在生成音频前报错，不得使用任意默认值或输出部分音频。
 
 ## 7. group 展开
 
@@ -425,7 +402,7 @@ use chorus
 use chorus
 ```
 
-两次展开的输出相邻，但配置解析分别以各自的调用位置为准。
+两次展开的输出相邻。两次使用相同的入口绑定，其中的 `inherit` 分别从各自的调用位置取值。
 
 ### 7.3 define 与 scope 的输出区别
 
@@ -539,9 +516,8 @@ ratio        ::= "[" positive (":" positive)? "]"
 6. 循环引用；
 7. 结构语句出现在未结束的小节中；
 8. 配置值格式错误；
-9. `inherit` 无法从直接调用者环境解析；
-10. 输出小节缺少 `key`、`meter` 或 `tempo`；
-11. 小节时值与 `meter` 不匹配。
+9. 输出小节缺少 `key`、`meter` 或 `tempo`；
+10. 小节时值与 `meter` 不匹配。
 
 错误消息应包含源文件名称、行号和列号；引用错误还应包含完整的 group 路径。
 

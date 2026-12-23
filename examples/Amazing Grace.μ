@@ -2,8 +2,6 @@ meter 3/4
 tempo 88
 
 define grace_melody begin
-  key inherit
-
   <5,1> |
   1 - [3]<321> | 3 - <32> | 1 - 6, |
   5, - <5,1> | 1 - [3]<321> | 3 - <23> | 5 - - |
