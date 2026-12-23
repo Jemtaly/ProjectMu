@@ -352,7 +352,7 @@ def parse_time(buff: TextBuffer) -> ast.Time:
     while True:
         told = buff.tell()
         try:
-            parse_ch(buff, "/")
+            parse_ch(buff, "_")
             und += 1
         except ParserError:
             buff.seek(told)
