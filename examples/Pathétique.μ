@@ -1,0 +1,23 @@
+// Title: Piano Sonata No. 8 in C minor, Op. 13 "Pathétique" - II. Adagio cantabile
+// Author: Ludwig van Beethoven
+
+meter 2/4
+tempo 30
+
+define theme_body begin
+  3 2 |
+  5. 4_ |
+  <3 5> <1' 2'> |
+  5 <-. #5_> |
+  6 <2. 3__ 4__> |
+  5 #1 |
+  4 <3_ 2_ 1_ 7,_> |
+end
+
+key 1=Ab,
+use theme_body
+2 1_ [3]<3_ 5_ 1'_> |
+
+key 1=Ab
+use theme_body
+2 1 |

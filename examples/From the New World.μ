@@ -1,0 +1,46 @@
+// Title: Symphony No. 9 in E minor, Op. 95 "From the New World" - II. Largo
+// Author: Antonín Dvořák
+
+key 1=Db
+meter 4/4
+tempo 104
+
+define opening_phrase begin
+  3. 5_ 5 - | 3. 2_ 1 - |
+  2. 3_ 5. 3_ | 2 - - - |
+end
+
+define second_phrase begin
+  3. 5_ 5 - | 3. 2_ 1 - |
+  2 3 2. 1_ | 1 - - - |
+end
+
+define closing_phrase begin
+  3. 5_ 5 - | 1'. 2'_ 3' - |
+  2' 1' 2'. 6_ | 1' - - - |
+  2'. 1'_ 2' 6 | 1' - - - |
+end
+
+define section_a begin
+  use opening_phrase
+  use second_phrase
+end
+
+define middle_phrase begin
+  6. 1'_ 1' - | 7 5 6 - |
+  6 1' 7 5 | 6 - - - |
+end
+
+define section_b begin
+  use middle_phrase
+  use middle_phrase
+end
+
+define section_a_prime begin
+  use opening_phrase
+  use closing_phrase
+end
+
+use section_a
+use section_b
+use section_a_prime
