@@ -24,11 +24,11 @@ class ConfigBindings:
                 self.tempo = v
 
     def resolve(self, caller: "ActiveConfig") -> "ActiveConfig":
-        active = ActiveConfig()
-        active.key = resolve_key(self.key, caller.key)
-        active.meter = resolve_meter(self.meter, caller.meter)
-        active.tempo = resolve_tempo(self.tempo, caller.tempo)
-        return active
+        return ActiveConfig(
+            key=caller.resolve_key(self.key),
+            meter=caller.resolve_meter(self.meter),
+            tempo=caller.resolve_tempo(self.tempo),
+        )
 
 
 @dataclass
@@ -42,11 +42,11 @@ class ActiveConfig:
     def set(self, setting: ast.Setting, caller: "ActiveConfig") -> None:
         match setting:
             case ast.KeySetting(value=v):
-                self.key = resolve_key(v, caller.key)
+                self.key = caller.resolve_key(v)
             case ast.MeterSetting(value=v):
-                self.meter = resolve_meter(v, caller.meter)
+                self.meter = caller.resolve_meter(v)
             case ast.TempoSetting(value=v):
-                self.tempo = resolve_tempo(v, caller.tempo)
+                self.tempo = caller.resolve_tempo(v)
 
     def require_complete(self) -> "ResolvedConfig":
         if self.key is None:
@@ -57,6 +57,21 @@ class ActiveConfig:
             raise ValueError("Configuration 'tempo' is not available at measure")
         return ResolvedConfig(key=self.key, meter=self.meter, tempo=self.tempo)
 
+    def resolve_key(self, value: ast.Mode | ast.Inherit) -> ast.Mode | None:
+        if isinstance(value, ast.Inherit):
+            return self.key
+        return value
+
+    def resolve_meter(self, value: ast.Metre | ast.Inherit) -> ast.Metre | None:
+        if isinstance(value, ast.Inherit):
+            return self.meter
+        return value
+
+    def resolve_tempo(self, value: int | ast.Inherit) -> int | None:
+        if isinstance(value, ast.Inherit):
+            return self.tempo
+        return value
+
 
 @dataclass(frozen=True)
 class ResolvedConfig:
@@ -65,24 +80,6 @@ class ResolvedConfig:
     key: ast.Mode
     meter: ast.Metre
     tempo: int
-
-
-def resolve_key(value: ast.Mode | ast.Inherit, inherited: ast.Mode | None) -> ast.Mode | None:
-    if isinstance(value, ast.Inherit):
-        return inherited
-    return value
-
-
-def resolve_meter(value: ast.Metre | ast.Inherit, inherited: ast.Metre | None) -> ast.Metre | None:
-    if isinstance(value, ast.Inherit):
-        return inherited
-    return value
-
-
-def resolve_tempo(value: int | ast.Inherit, inherited: int | None) -> int | None:
-    if isinstance(value, ast.Inherit):
-        return inherited
-    return value
 
 
 @dataclass
@@ -115,11 +112,6 @@ class DefinitionTable:
         raise ValueError(f"Group not found: {'.'.join(path)}")
 
 
-def bind_music(music: ast.Music) -> BoundGroup:
-    root = bind_group(music.root, ConfigBindings(), (), DefinitionTable())
-    return root
-
-
 def bind_group(
     group: ast.Group,
     bindings: ConfigBindings,
@@ -147,3 +139,7 @@ def bind_group(
             items.append(item)
 
     return BoundGroup(bindings=bindings.copy(), items=items)
+
+
+def bind_music(music: ast.Music) -> BoundGroup:
+    return bind_group(music.root, ConfigBindings(), (), DefinitionTable())
