@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from threading import Timer
-from typing import Callable, Iterator, TextIO, TypeVar
+from typing import Callable, Iterable, TextIO, TypeVar
 
 import numpy as np
 
@@ -29,7 +29,12 @@ FUNCS: dict[str, Func] = {
 
 
 T = TypeVar("T", bound=Terminal)
-Event = tuple[float, Callable[[], None]]
+
+
+@dataclass
+class Event:
+    secs: float
+    show: Callable[[], None]
 
 
 @dataclass
@@ -57,7 +62,7 @@ class AudioSettings:
             for tone in tones:
                 file.writeframes(self.gen_wave(tone))
 
-    def play(self, tones: list[Tone], view: T, events: Callable[[T, Tone], Iterator[Event]]) -> None:
+    def play(self, tones: list[Tone], view: T, events: Callable[[T, Tone], Iterable[Event]]) -> None:
         try:
             from pyaudio import PyAudio  # type: ignore
         except ImportError:
@@ -72,10 +77,10 @@ class AudioSettings:
                         data = self.gen_wave(tone)
                         elapsed = 0.0
                         start = 0
-                        for chunk, show in events(view, tone):
-                            elapsed += chunk
+                        for event in events(view, tone):
+                            elapsed += event.secs
                             stop = len(data) if elapsed >= tone.total_secs else int(self.sr * elapsed) * self.sw
-                            show_timer = Timer(stream.get_output_latency(), show)
+                            show_timer = Timer(stream.get_output_latency(), event.show)
                             show_timer.start()
                             try:
                                 stream.write(data[start:stop])
@@ -90,14 +95,7 @@ class AudioSettings:
             pa.terminate()
 
     def play_score(self, tones: list[Tone], text: str, output: TextIO = sys.stdout) -> None:
-        def events(view: Score, tone: Tone) -> Iterator[Event]:
-            for part in tone.parts:
-                yield part.secs, partial(view.show, part.element.span)
-
-        self.play(tones, Score(output, text), events)
+        self.play(tones, Score(output, text), lambda view, tone: (Event(part.secs, partial(view.show, part.element.span)) for part in tone.parts))
 
     def play_piano(self, tones: list[Tone], output: TextIO = sys.stdout) -> None:
-        def events(view: Piano, tone: Tone) -> Iterator[Event]:
-            yield tone.total_secs, partial(view.show, tone.pitch)
-
-        self.play(tones, Piano(output), events)
+        self.play(tones, Piano(output), lambda view, tone: [Event(tone.total_secs, partial(view.show, tone.pitch))])
