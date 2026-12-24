@@ -121,7 +121,7 @@ def parse_path(buff: TextBuffer) -> list[str]:
 
 
 def parse_measure(buff: TextBuffer) -> ast.Measure:
-    elements = [parse_element(buff)]
+    elements = list[ast.Element]()
     while True:
         told = buff.tell()
         try:
