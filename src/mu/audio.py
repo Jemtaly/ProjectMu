@@ -1,14 +1,15 @@
 import sys
 import wave
 from dataclasses import dataclass
-from typing import Callable, TextIO
 from pathlib import Path
+from typing import Callable, Iterator, TextIO, TypeVar
 
 import numpy as np
 
-from .tone import Tone
 from .piano import Piano
-
+from .score import Score
+from .terminal import Terminal
+from .tone import Tone
 
 Func = Callable[[np.ndarray, float], np.ndarray]
 
@@ -23,6 +24,9 @@ FUNCS: dict[str, Func] = {
     # 'tr': lambda t, freq: np.fabs(np.fmod(freq * t + 0.75, 1.0) * 4.0 - 2.0) - 1.0,
     # 'st': lambda t, freq: np.fabs(np.fmod(freq * t + 0.50, 1.0) * 2.0 - 0.0) - 1.0,
 }
+
+
+T = TypeVar("T", bound=Terminal)
 
 
 @dataclass
@@ -50,19 +54,45 @@ class AudioSettings:
             for tone in tones:
                 file.writeframes(self.gen_wave(tone))
 
-    def play(self, tones: list[Tone], output: TextIO = sys.stdout):
+    def play(self, tones: list[Tone], view: T, chunks: Callable[[T, Tone], Iterator[float]]) -> None:
         try:
             from pyaudio import PyAudio  # type: ignore
         except ImportError:
             print("pyaudio is not installed; cannot play audio.", file=sys.stderr)
             return
         pa = PyAudio()
-        stream = pa.open(format=pa.get_format_from_width(self.sw), channels=1, rate=self.sr, output=True)
-        with Piano(output) as gui:
-            for tone in tones:
-                gui.show(tone.pitch)
-                stream.write(self.gen_wave(tone))
-                gui.show(None)
-        stream.stop_stream()
-        stream.close()
-        pa.terminate()
+        try:
+            stream = pa.open(format=pa.get_format_from_width(self.sw), channels=1, rate=self.sr, output=True)
+            try:
+                with view:
+                    for tone in tones:
+                        data = self.gen_wave(tone)
+                        elapsed = 0.0
+                        start = 0
+                        for chunk in chunks(view, tone):
+                            elapsed += chunk
+                            stop = int(self.sr * elapsed) * self.sw
+                            stream.write(data[start:stop])
+                            start = stop
+                        stream.write(data[start:])
+                stream.stop_stream()
+            finally:
+                stream.close()
+        finally:
+            pa.terminate()
+
+    def play_score(self, tones: list[Tone], text: str, output: TextIO = sys.stdout) -> None:
+        def chunks(view: Score, tone: Tone) -> Iterator[float]:
+            for part in tone.parts:
+                view.show(part.element.span)
+                yield part.secs
+
+        self.play(tones, Score(output, text), chunks)
+
+    def play_piano(self, tones: list[Tone], output: TextIO = sys.stdout) -> None:
+        def chunks(view: Piano, tone: Tone) -> Iterator[float]:
+            view.show(tone.pitch)
+            yield tone.total_secs
+            view.show(None)
+
+        self.play(tones, Piano(output), chunks)

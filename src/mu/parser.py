@@ -158,9 +158,12 @@ def parse_element(buff: TextBuffer) -> ast.Element:
 
 
 def parse_timed_note(buff: TextBuffer) -> ast.TimedNote:
+    parse_ws(buff)
+    start = buff.tell()
     note = parse_note(buff)
     time = parse_time(buff)
-    return ast.TimedNote(note=note, time=time)
+    stop = buff.tell()
+    return ast.TimedNote(note=note, time=time, span=ast.Span(start=start, stop=stop))
 
 
 def parse_braced(buff: TextBuffer) -> ast.Braced:

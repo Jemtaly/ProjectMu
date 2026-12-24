@@ -49,7 +49,7 @@ python -m mu -h
 输出:
 
 ```
-usage: mu [-h] [-o OUTPUT] [-t {sn,pl,sq,tr,st}]
+usage: mu [-h] [-o OUTPUT | -s | -p] [-t {sn,pl,sq,tr,st}]
           [-r SAMPLE_RATE] [-w {1,2}] [-a ATTACK] [-d DECAY]
           [-v VOLUME]
           filename
@@ -63,6 +63,8 @@ options:
   -h, --help            show this help message and exit
   -o OUTPUT, --output OUTPUT
                         output wav file path
+  -s, --score           play with score highlighting
+  -p, --piano           play with piano display (default)
   -t {sn,pl,sq,tr,st}, --timbre {sn,pl,sq,tr,st}
                         timbre of the output sound
   -r SAMPLE_RATE, --sample-rate SAMPLE_RATE
@@ -87,6 +89,12 @@ mu -o 'Bad Apple!!.wav' -t sn 'examples/Bad Apple!!.μ'
 
 ```bash
 mu -t sn 'examples/Bad Apple!!.μ'
+```
+
+`--output`、`--score` 和 `--piano` 互斥，默认使用 `--piano` 显示钢琴键盘。使用 `--score` 可跟随原谱播放，高亮当前音符、休止符或延长符：
+
+```bash
+mu --score 'examples/Lemon.μ'
 ```
 
 ## 简谱语法

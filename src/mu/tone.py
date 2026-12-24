@@ -1,14 +1,22 @@
 from dataclasses import dataclass, field
 
+from .ast import TimedNote
+
+
+@dataclass(frozen=True)
+class TonePart:
+    secs: float
+    element: TimedNote = field(compare=False)
+
 
 @dataclass
 class Tone:
     pitch: int | None
-    _secs: list[float] = field(default_factory=lambda: [])
+    parts: list[TonePart] = field(default_factory=lambda: [])
 
-    def extend(self, sec: float) -> None:
-        self._secs.append(sec)
+    def extend(self, sec: float, element: TimedNote) -> None:
+        self.parts.append(TonePart(sec, element))
 
     @property
     def total_secs(self) -> float:
-        return sum(self._secs)
+        return sum(part.secs for part in self.parts)

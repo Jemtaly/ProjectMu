@@ -79,7 +79,7 @@ def flatten(music: ast.Music, output: TextIO = sys.stderr) -> list[Tone]:
                 note_time = element.time
                 duration = Fraction(1, 2 ** note_time.und) * (2 - Fraction(1, 2 ** note_time.dot))
                 duration *= base
-                tones[-1].extend(duration * sec)
+                tones[-1].extend(duration * sec, element)
                 ctr += duration
             else:
                 if isinstance(element, ast.Rated):

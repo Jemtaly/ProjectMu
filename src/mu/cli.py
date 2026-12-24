@@ -9,7 +9,10 @@ from .audio import AudioSettings, FUNCS
 def main():
     parser = argparse.ArgumentParser(description="ProjectMu - A Numbered Musical Notation Tool")
     parser.add_argument("filename", type=Path, help="path to the input numbered notation score file")
-    parser.add_argument("-o", "--output", type=Path, default=None, help="output wav file path, if not specified, play the sound instead")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("-o", "--output", type=Path, help="output wav file path")
+    mode.add_argument("-s", "--score", dest="view", action="store_const", const="score", help="play with score highlighting")
+    mode.add_argument("-p", "--piano", dest="view", action="store_const", const="piano", help="play with piano display (default)")
     parser.add_argument("-t", "--timbre", type=str, choices=FUNCS, default=next(iter(FUNCS)), help="timbre of the output sound")
     parser.add_argument("-r", "--sample-rate", type=int, default=44100, help="sample rate of the output sound")
     parser.add_argument("-w", "--sample-width", type=int, default=2, choices=[1, 2], help="sample width of the output sound")
@@ -30,10 +33,12 @@ def main():
         sr=args.sample_rate,
         sw=args.sample_width,
     )
-    if args.output is None:
-        settings.play(tones)
-    else:
+    if args.output is not None:
         settings.save(tones, args.output)
+    elif args.view == "score":
+        settings.play_score(tones, text)
+    elif args.view == "piano":
+        settings.play_piano(tones)
 
 if __name__ == "__main__":
     main()

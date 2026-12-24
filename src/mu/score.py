@@ -1,0 +1,81 @@
+import shutil
+import unicodedata
+from bisect import bisect_right
+from dataclasses import dataclass, field
+from typing import TextIO
+
+from .ast import Span
+from .terminal import Terminal
+
+
+@dataclass
+class Row:
+    offset: int
+    lineno: int | None = None
+    chars: list[str] = field(default_factory=lambda: [])
+
+
+class Score(Terminal):
+    def __init__(self, output: TextIO, text: str):
+        super().__init__(output)
+        self.text = text
+        self.size = (0, 0)
+        self.rows: list[Row] = []
+        self.screen: list[str] = []
+
+    def layout(self, width: int) -> None:
+        # Keep one entry per source character, even for tabs and wide characters.
+        lineno = 1
+        self.rows = [Row(0, lineno)]
+        col = 0
+        for i, ch in enumerate(self.text):
+            if ch == "\n":
+                lineno += 1
+                self.rows.append(Row(i + 1, lineno))
+                col = 0
+                continue
+            if ch == "\t":
+                cells = min(4 - col % 4, width - col or width)
+                ch = " " * cells
+            else:
+                if not ch.isprintable():
+                    ch = " "
+                cells = 2 if unicodedata.east_asian_width(ch) in "WF" else 1
+                if unicodedata.combining(ch):
+                    cells = 0
+            if col + cells > width:
+                self.rows.append(Row(i))
+                col = 0
+            self.rows[-1].chars.append(ch)
+            col += cells
+
+    def show(self, span: Span) -> None:
+        size = shutil.get_terminal_size()
+        width, height = size
+        if size != self.size:
+            self.size = size
+            self.layout(width - 6)
+            self.output.write("\033[2J")
+            self.screen = [""] * height
+
+        row = bisect_right(self.rows, span.start, key=lambda r: r.offset) - 1
+        top = max(min(row - height // 2, len(self.rows) - height), 0)
+        for i, r in enumerate(self.rows[top:top + height]):
+            start = max(span.start - r.offset, 0)
+            stop = min(span.stop - r.offset, len(r.chars))
+            if start < stop:
+                prefix = "".join(r.chars[:start])
+                active = "".join(r.chars[start:stop])
+                suffix = "".join(r.chars[stop:])
+                line = f"{prefix}\033[1;30;103m{active}\033[0m{suffix}"
+            else:
+                line = "".join(r.chars)
+            if r.lineno is not None:
+                label = str(r.lineno)[:3].rjust(3)
+            else:
+                label = "   "
+            line = f"{label} | {line}"
+            if line != self.screen[i]:
+                self.output.write(f"\033[{i + 1};1H\033[2K{line}")
+                self.screen[i] = line
+        self.output.flush()

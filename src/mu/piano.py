@@ -1,5 +1,7 @@
 from typing import TextIO
 
+from .terminal import Terminal
+
 
 wdct = {0: 0, 1: 2, 2: 4, 3: 5, 4: 7, 5: 9, 6: 11}
 bdct = {0: 1, 1: 3, 3: 6, 4: 8, 5: 10}
@@ -7,7 +9,7 @@ wlst = [None if i % 7 not in wdct else wdct[i % 7] + i // 7 * 12 for i in range(
 blst = [None if i % 7 not in bdct else bdct[i % 7] + i // 7 * 12 for i in range(-23, 28)]
 
 
-class Piano:
+class Piano(Terminal):
     def __init__(
         self,
         output: TextIO,
@@ -23,7 +25,7 @@ class Piano:
         black_off: int = 0,
         black_on: int = 3,
     ):
-        self.output = output
+        super().__init__(output)
         self.position = T, L
         self.white_scale = W, D
         self.black_scale = B, U
@@ -31,17 +33,6 @@ class Piano:
         self.white_on = white_on
         self.black_off = black_off
         self.black_on = black_on
-
-    def __enter__(self):
-        self.output.write("\033[?1049h")
-        self.output.write("\033[?25l")
-        self.output.flush()
-        return self
-
-    def __exit__(self, exc_type, exc_val, exc_tb):
-        self.output.write("\033[?1049l")
-        self.output.write("\033[?25h")
-        self.output.flush()
 
     def get_grid(self, h: int | None):
         W, D = self.white_scale

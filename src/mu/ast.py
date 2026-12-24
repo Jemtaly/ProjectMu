@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 
@@ -57,9 +57,16 @@ class Measure:
 
 
 @dataclass
+class Span:
+    start: int
+    stop: int
+
+
+@dataclass
 class TimedNote:
     note: "Note"
     time: "Time"
+    span: "Span" = field(compare=False)
 
 
 @dataclass
