@@ -4,6 +4,18 @@ ProjectMu 是一个用于通过简谱生成 .wav 格式音频文件的工具。
 
 ProjectMu is a tool for generating audio files in .wav format from numbered musical notations.
 
+## 演示
+
+以下为《悲怆奏鸣曲》第二乐章示例乐谱的有声演示。
+
+- 钢琴模式
+
+  https://github.com/user-attachments/assets/fa11bbf7-f902-4b23-b790-8013021fc727
+
+- 简谱模式
+
+  https://github.com/user-attachments/assets/654826d9-ec71-47c9-ac39-ab7c12410bda
+
 ## 安装和使用
 
 克隆当前仓库：
@@ -49,7 +61,7 @@ python -m mu -h
 输出:
 
 ```
-usage: mu [-h] [-o OUTPUT | -s | -p] [-t {sn,pl,sq,tr,st}]
+usage: mu [-h] (-o OUTPUT | -s | -p) [-t {sn,pl,sq,tr,st}]
           [-r SAMPLE_RATE] [-w {1,2}] [-a ATTACK] [-d DECAY]
           [-v VOLUME]
           filename
@@ -64,7 +76,7 @@ options:
   -o OUTPUT, --output OUTPUT
                         output wav file path
   -s, --score           play with score highlighting
-  -p, --piano           play with piano display (default)
+  -p, --piano           play with piano display
   -t {sn,pl,sq,tr,st}, --timbre {sn,pl,sq,tr,st}
                         timbre of the output sound
   -r SAMPLE_RATE, --sample-rate SAMPLE_RATE
@@ -88,10 +100,10 @@ mu -o 'Bad Apple!!.wav' -t sn 'examples/Bad Apple!!.μ'
 如果安装了 `pyaudio`，你也可以直接播放音频：
 
 ```bash
-mu -t sn 'examples/Bad Apple!!.μ'
+mu -p -t sn 'examples/Bad Apple!!.μ'
 ```
 
-`--output`、`--score` 和 `--piano` 互斥，默认使用 `--piano` 显示钢琴键盘。使用 `--score` 可跟随原谱播放，高亮当前音符、休止符或延长符：
+`--output`、`--score` 和 `--piano` 互斥，必须选择其中一个。`--piano` 显示钢琴键盘，`--score` 可跟随原谱播放，高亮当前音符、休止符或延长符：
 
 ```bash
 mu --score 'examples/Lemon.μ'
