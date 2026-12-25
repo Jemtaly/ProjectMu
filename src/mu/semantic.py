@@ -138,7 +138,7 @@ def bind_group(
         else:
             items.append(item)
 
-    return BoundGroup(bindings=bindings.copy(), items=items)
+    return BoundGroup(bindings=bindings, items=items)
 
 
 def bind_music(music: ast.Music) -> BoundGroup:
