@@ -1,9 +1,12 @@
 import argparse
+import sys
 from pathlib import Path
 
 from .parser import TextSource, TextBuffer, parse_music
 from .converter import flatten
 from .audio import AudioSettings, FUNCS
+from .piano import Piano
+from .score import Score
 
 
 def main():
@@ -36,9 +39,9 @@ def main():
     if args.output is not None:
         settings.save(tones, args.output)
     elif args.view == "score":
-        settings.play_score(tones, text)
+        settings.play(tones, Score(sys.stdout, text))
     elif args.view == "piano":
-        settings.play_piano(tones)
+        settings.play(tones, Piano(sys.stdout))
 
 if __name__ == "__main__":
     main()

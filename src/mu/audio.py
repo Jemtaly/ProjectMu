@@ -1,15 +1,12 @@
 import sys
 import wave
 from dataclasses import dataclass
-from functools import partial
 from pathlib import Path
 from threading import Timer
-from typing import Callable, Iterable, TextIO, TypeVar
+from typing import Callable
 
 import numpy as np
 
-from .piano import Piano
-from .score import Score
 from .terminal import Terminal
 from .tone import Tone
 
@@ -28,15 +25,6 @@ FUNCS: dict[str, Func] = {
 }
 
 
-T = TypeVar("T", bound=Terminal)
-
-
-@dataclass
-class Event:
-    secs: float
-    show: Callable[[], None]
-
-
 @dataclass
 class AudioSettings:
     func: Func
@@ -46,10 +34,14 @@ class AudioSettings:
     sr: int
     sw: int
 
+    def sample_count(self, tone: Tone) -> int:
+        return int(self.sr * tone.total_secs)
+
     def gen_wave(self, tone: Tone) -> bytes:
         secs = tone.total_secs
-        fw = np.linspace(0, secs, int(self.sr * secs))
-        bw = np.linspace(secs, 0, int(self.sr * secs))
+        samples = self.sample_count(tone)
+        fw = np.linspace(0, secs, samples)
+        bw = np.linspace(secs, 0, samples)
         freq = 440.0 * 2 ** (tone.pitch / 12) if tone.pitch is not None else 0.0
         data = self.func(fw, freq) * np.fmin(np.fmin(fw / self.attack, bw / self.decay), 1.0) * self.volume
         return (np.int16(data * 32767) if self.sw == 2 else np.uint8(data * 127 + 128)).tobytes()
@@ -62,7 +54,7 @@ class AudioSettings:
             for tone in tones:
                 file.writeframes(self.gen_wave(tone))
 
-    def play(self, tones: list[Tone], view: T, events: Callable[[T, Tone], Iterable[Event]]) -> None:
+    def play(self, tones: list[Tone], view: Terminal) -> None:
         try:
             from pyaudio import PyAudio  # type: ignore
         except ImportError:
@@ -77,9 +69,9 @@ class AudioSettings:
                         data = self.gen_wave(tone)
                         elapsed = 0.0
                         start = 0
-                        for event in events(view, tone):
+                        for event in view.events(tone):
                             elapsed += event.secs
-                            stop = len(data) if elapsed >= tone.total_secs else int(self.sr * elapsed) * self.sw
+                            stop = int(self.sr * elapsed) * self.sw
                             show_timer = Timer(stream.get_output_latency(), event.show)
                             show_timer.start()
                             try:
@@ -93,9 +85,3 @@ class AudioSettings:
                 stream.close()
         finally:
             pa.terminate()
-
-    def play_score(self, tones: list[Tone], text: str, output: TextIO = sys.stdout) -> None:
-        self.play(tones, Score(output, text), lambda view, tone: (Event(part.secs, partial(view.show, part.element.span)) for part in tone.parts))
-
-    def play_piano(self, tones: list[Tone], output: TextIO = sys.stdout) -> None:
-        self.play(tones, Piano(output), lambda view, tone: [Event(tone.total_secs, partial(view.show, tone.pitch))])

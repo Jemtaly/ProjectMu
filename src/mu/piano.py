@@ -1,6 +1,8 @@
-from typing import TextIO
+from functools import partial
+from typing import Iterable, TextIO
 
-from .terminal import Terminal
+from .terminal import Event, Terminal
+from .tone import Tone
 
 
 wdct = {0: 0, 1: 2, 2: 4, 3: 5, 4: 7, 5: 9, 6: 11}
@@ -33,6 +35,9 @@ class Piano(Terminal):
         self.white_on = white_on
         self.black_off = black_off
         self.black_on = black_on
+
+    def events(self, tone: Tone) -> Iterable[Event]:
+        yield Event(tone.total_secs, partial(self.show, tone.pitch))
 
     def get_grid(self, h: int | None):
         W, D = self.white_scale

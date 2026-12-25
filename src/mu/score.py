@@ -2,10 +2,12 @@ import shutil
 import unicodedata
 from bisect import bisect_right
 from dataclasses import dataclass, field
-from typing import TextIO
+from functools import partial
+from typing import Iterable, TextIO
 
 from .ast import Span
-from .terminal import Terminal
+from .terminal import Event, Terminal
+from .tone import Tone
 
 
 @dataclass
@@ -22,6 +24,10 @@ class Score(Terminal):
         self.size = (0, 0)
         self.rows: list[Row] = []
         self.screen: list[str] = []
+
+    def events(self, tone: Tone) -> Iterable[Event]:
+        for part in tone.parts:
+            yield Event(part.secs, partial(self.show, part.element.span))
 
     def layout(self, width: int) -> None:
         # Keep one entry per source character, even for tabs and wide characters.
