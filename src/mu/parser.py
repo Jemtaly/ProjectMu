@@ -79,30 +79,30 @@ def parse_group(buff: TextBuffer) -> ast.Group:
 
     while True:
         parse_ws(buff)
-        if try_parse_keyword(buff, "define"):
+        if try_parse_kw(buff, "define"):
             parse_ws(buff)
-            name = parse_identifier(buff)
+            name = parse_id(buff)
             parse_ws(buff)
-            parse_keyword(buff, "begin")
+            parse_kw(buff, "begin")
             child = parse_group(buff)
-            parse_keyword(buff, "end")
+            parse_kw(buff, "end")
             items.append(ast.GroupDef(name=name, group=child))
-        elif try_parse_keyword(buff, "scope"):
+        elif try_parse_kw(buff, "scope"):
             parse_ws(buff)
-            parse_keyword(buff, "begin")
+            parse_kw(buff, "begin")
             child = parse_group(buff)
-            parse_keyword(buff, "end")
+            parse_kw(buff, "end")
             items.append(ast.Scope(group=child))
-        elif try_parse_keyword(buff, "key"):
+        elif try_parse_kw(buff, "key"):
             parse_ws(buff)
             items.append(ast.KeySetting(value=parse_mod(buff)))
-        elif try_parse_keyword(buff, "meter"):
+        elif try_parse_kw(buff, "meter"):
             parse_ws(buff)
             items.append(ast.MeterSetting(value=parse_mtr(buff)))
-        elif try_parse_keyword(buff, "tempo"):
+        elif try_parse_kw(buff, "tempo"):
             parse_ws(buff)
             items.append(ast.TempoSetting(value=parse_bmp(buff)))
-        elif try_parse_keyword(buff, "use"):
+        elif try_parse_kw(buff, "use"):
             parse_ws(buff)
             items.append(ast.Use(path=tuple(parse_path(buff))))
         else:
@@ -115,14 +115,14 @@ def parse_group(buff: TextBuffer) -> ast.Group:
 
 
 def parse_path(buff: TextBuffer) -> list[str]:
-    path = [parse_identifier(buff)]
+    path = [parse_id(buff)]
     while True:
         told = buff.tell()
         try:
             parse_ws(buff)
-            parse_ch(buff, ".")
+            parse_kw(buff, ".")
             parse_ws(buff)
-            path.append(parse_identifier(buff))
+            path.append(parse_id(buff))
         except ParserError:
             buff.seek(told)
             break
@@ -140,7 +140,7 @@ def parse_measure(buff: TextBuffer) -> ast.Measure:
             buff.seek(told)
             break
     parse_ws(buff)
-    parse_ch(buff, "|")
+    parse_kw(buff, "|")
     return ast.Measure(elements=elements)
 
 
@@ -177,7 +177,7 @@ def parse_timed_note(buff: TextBuffer) -> ast.TimedNote:
 
 
 def parse_braced(buff: TextBuffer) -> ast.Braced:
-    parse_ch(buff, "{")
+    parse_kw(buff, "{")
     elements = list[ast.Element]()
     while True:
         told = buff.tell()
@@ -188,12 +188,12 @@ def parse_braced(buff: TextBuffer) -> ast.Braced:
             buff.seek(told)
             break
     parse_ws(buff)
-    parse_ch(buff, "}")
+    parse_kw(buff, "}")
     return ast.Braced(inners=elements)
 
 
 def parse_angled(buff: TextBuffer) -> ast.Angled:
-    parse_ch(buff, "<")
+    parse_kw(buff, "<")
     elements = list[ast.Element]()
     while True:
         told = buff.tell()
@@ -204,7 +204,7 @@ def parse_angled(buff: TextBuffer) -> ast.Angled:
             buff.seek(told)
             break
     parse_ws(buff)
-    parse_ch(buff, ">")
+    parse_kw(buff, ">")
     return ast.Angled(inners=elements)
 
 
@@ -216,20 +216,20 @@ def parse_rated(buff: TextBuffer) -> ast.Rated:
 
 
 def parse_rat(buff: TextBuffer) -> ast.Ratio:
-    parse_ch(buff, "[")
+    parse_kw(buff, "[")
     parse_ws(buff)
     n = parse_positive(buff)
     told = buff.tell()
     try:
         parse_ws(buff)
-        parse_ch(buff, ":")
+        parse_kw(buff, ":")
         parse_ws(buff)
         d = parse_positive(buff)
     except ParserError:
         buff.seek(told)
         d = None
     parse_ws(buff)
-    parse_ch(buff, "]")
+    parse_kw(buff, "]")
     return ast.Ratio(n=n, d=d)
 
 
@@ -260,12 +260,12 @@ def parse_sao(buff: TextBuffer) -> ast.SAO:
 
 
 def parse_rest(buff: TextBuffer) -> ast.Rest:
-    parse_ch(buff, "0")
+    parse_kw(buff, "0")
     return ast.Rest()
 
 
 def parse_tied(buff: TextBuffer) -> ast.Tied:
-    parse_ch(buff, "-")
+    parse_kw(buff, "-")
     return ast.Tied()
 
 
@@ -277,29 +277,29 @@ def parse_aao(buff: TextBuffer) -> ast.AAO:
 
 
 def parse_mod(buff: TextBuffer) -> ast.Mode | ast.Inherit:
-    if try_parse_keyword(buff, "inherit"):
+    if try_parse_kw(buff, "inherit"):
         return ast.Inherit()
     sao = parse_sao(buff)
     parse_ws(buff)
-    parse_ch(buff, "=")
+    parse_kw(buff, "=")
     parse_ws(buff)
     aao = parse_aao(buff)
     return ast.Mode(sao=sao, aao=aao)
 
 
 def parse_mtr(buff: TextBuffer) -> ast.Metre | ast.Inherit:
-    if try_parse_keyword(buff, "inherit"):
+    if try_parse_kw(buff, "inherit"):
         return ast.Inherit()
     n = parse_positive(buff)
     parse_ws(buff)
-    parse_ch(buff, "/")
+    parse_kw(buff, "/")
     parse_ws(buff)
     d = parse_positive(buff)
     return ast.Metre(n=n, d=d)
 
 
 def parse_bmp(buff: TextBuffer) -> int | ast.Inherit:
-    if try_parse_keyword(buff, "inherit"):
+    if try_parse_kw(buff, "inherit"):
         return ast.Inherit()
     return parse_positive(buff)
 
@@ -309,7 +309,7 @@ def parse_accid(buff: TextBuffer, *, prefix: bool = False) -> int | None:
     try:
         if prefix is False:
             parse_ws(buff)
-        parse_ch(buff, "@")
+        parse_kw(buff, "@")
         if prefix is True:
             parse_ws(buff)
         return 0
@@ -319,7 +319,7 @@ def parse_accid(buff: TextBuffer, *, prefix: bool = False) -> int | None:
     try:
         if prefix is False:
             parse_ws(buff)
-        parse_ch(buff, "#")
+        parse_kw(buff, "#")
         if prefix is True:
             parse_ws(buff)
         i = +1
@@ -328,7 +328,7 @@ def parse_accid(buff: TextBuffer, *, prefix: bool = False) -> int | None:
             try:
                 if prefix is False:
                     parse_ws(buff)
-                parse_ch(buff, "#")
+                parse_kw(buff, "#")
                 i += 1
                 if prefix is True:
                     parse_ws(buff)
@@ -342,7 +342,7 @@ def parse_accid(buff: TextBuffer, *, prefix: bool = False) -> int | None:
     try:
         if prefix is False:
             parse_ws(buff)
-        parse_ch(buff, "b")
+        parse_kw(buff, "b")
         if prefix is True:
             parse_ws(buff)
         i = -1
@@ -351,7 +351,7 @@ def parse_accid(buff: TextBuffer, *, prefix: bool = False) -> int | None:
             try:
                 if prefix is False:
                     parse_ws(buff)
-                parse_ch(buff, "b")
+                parse_kw(buff, "b")
                 i -= 1
                 if prefix is True:
                     parse_ws(buff)
@@ -368,13 +368,13 @@ def parse_octav(buff: TextBuffer) -> int:
     told = buff.tell()
     try:
         parse_ws(buff)
-        parse_ch(buff, "'")
+        parse_kw(buff, "'")
         i = +1
         while True:
             told = buff.tell()
             try:
                 parse_ws(buff)
-                parse_ch(buff, "'")
+                parse_kw(buff, "'")
                 i += 1
             except ParserError:
                 buff.seek(told)
@@ -385,13 +385,13 @@ def parse_octav(buff: TextBuffer) -> int:
     told = buff.tell()
     try:
         parse_ws(buff)
-        parse_ch(buff, ",")
+        parse_kw(buff, ",")
         i = -1
         while True:
             told = buff.tell()
             try:
                 parse_ws(buff)
-                parse_ch(buff, ",")
+                parse_kw(buff, ",")
                 i -= 1
             except ParserError:
                 buff.seek(told)
@@ -408,7 +408,7 @@ def parse_time(buff: TextBuffer) -> ast.Time:
         told = buff.tell()
         try:
             parse_ws(buff)
-            parse_ch(buff, "_")
+            parse_kw(buff, "_")
             und += 1
         except ParserError:
             buff.seek(told)
@@ -418,7 +418,7 @@ def parse_time(buff: TextBuffer) -> ast.Time:
         told = buff.tell()
         try:
             parse_ws(buff)
-            parse_ch(buff, ".")
+            parse_kw(buff, ".")
             dot += 1
         except ParserError:
             buff.seek(told)
@@ -447,6 +447,22 @@ def parse_positive(buff: TextBuffer) -> int:
     return int(num)
 
 
+def parse_id(buff: TextBuffer) -> str:
+    buff.set_expected("<identifier>")
+    char = buff.peek(1)
+    if not (char.isalpha() or char == "_"):
+        raise buff.create_error()
+    buff.move(1)
+    name = char
+    while True:
+        char = buff.peek(1)
+        if not (char.isalnum() or char == "_"):
+            break
+        buff.move(1)
+        name += char
+    return name
+
+
 def parse_alpha(buff: TextBuffer) -> ast.Alpha:
     buff.set_expected("<A-G>")
     read = buff.peek(1)
@@ -465,45 +481,21 @@ def parse_solfa(buff: TextBuffer) -> ast.Solfa:
     return read
 
 
-def parse_ch(buff: TextBuffer, char: str) -> None:
-    buff.set_expected(repr(char))
-    read = buff.peek(1)
-    if read != char:
-        raise buff.create_error()
-    buff.move(1)
-
-
-def parse_identifier(buff: TextBuffer) -> str:
-    buff.set_expected("<identifier>")
-    char = buff.peek(1)
-    if not (char.isalpha() or char == "_"):
-        raise buff.create_error()
-    buff.move(1)
-    name = char
-    while True:
-        char = buff.peek(1)
-        if not (char.isalnum() or char == "_"):
-            break
-        buff.move(1)
-        name += char
-    return name
-
-
-def peek_keyword(buff: TextBuffer, keyword: str) -> bool:
+def peek_kw(buff: TextBuffer, keyword: str) -> bool:
     return buff.peek(len(keyword)) == keyword
 
 
-def parse_keyword(buff: TextBuffer, keyword: str) -> None:
+def parse_kw(buff: TextBuffer, keyword: str) -> None:
     buff.set_expected(repr(keyword))
     if buff.peek(len(keyword)) != keyword:
         raise buff.create_error()
     buff.move(len(keyword))
 
 
-def try_parse_keyword(buff: TextBuffer, keyword: str) -> bool:
+def try_parse_kw(buff: TextBuffer, keyword: str) -> bool:
     told = buff.tell()
     try:
-        parse_keyword(buff, keyword)
+        parse_kw(buff, keyword)
         return True
     except ParserError:
         buff.seek(told)
