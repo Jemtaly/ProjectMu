@@ -253,7 +253,7 @@ def parse_note(buff: TextBuffer) -> ast.Note:
 
 
 def parse_sao(buff: TextBuffer) -> ast.SAO:
-    accid = parse_accid(buff)
+    accid = parse_accid(buff, prefix=True)
     solfa = parse_solfa(buff)
     octav = parse_octav(buff)
     return ast.SAO(solfa=solfa, accid=accid, octav=octav)
@@ -304,22 +304,34 @@ def parse_bmp(buff: TextBuffer) -> int | ast.Inherit:
     return parse_positive(buff)
 
 
-def parse_accid(buff: TextBuffer) -> int | None:
+def parse_accid(buff: TextBuffer, *, prefix: bool = False) -> int | None:
     told = buff.tell()
     try:
+        if prefix is False:
+            parse_ws(buff)
         parse_ch(buff, "@")
+        if prefix is True:
+            parse_ws(buff)
         return 0
     except ParserError:
         buff.seek(told)
     told = buff.tell()
     try:
+        if prefix is False:
+            parse_ws(buff)
         parse_ch(buff, "#")
+        if prefix is True:
+            parse_ws(buff)
         i = +1
         while True:
             told = buff.tell()
             try:
+                if prefix is False:
+                    parse_ws(buff)
                 parse_ch(buff, "#")
                 i += 1
+                if prefix is True:
+                    parse_ws(buff)
             except ParserError:
                 buff.seek(told)
                 break
@@ -328,13 +340,21 @@ def parse_accid(buff: TextBuffer) -> int | None:
         buff.seek(told)
     told = buff.tell()
     try:
+        if prefix is False:
+            parse_ws(buff)
         parse_ch(buff, "b")
+        if prefix is True:
+            parse_ws(buff)
         i = -1
         while True:
             told = buff.tell()
             try:
+                if prefix is False:
+                    parse_ws(buff)
                 parse_ch(buff, "b")
                 i -= 1
+                if prefix is True:
+                    parse_ws(buff)
             except ParserError:
                 buff.seek(told)
                 break
