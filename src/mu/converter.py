@@ -67,35 +67,32 @@ def flatten(music: ast.Music, output: TextIO = sys.stderr) -> list[Tone]:
 
         def visit(element: ast.Element, base: Fraction = Fraction(1, 4)):
             nonlocal ctr
-            if isinstance(element, ast.TimedNote):
-                note = element.note
-                if isinstance(note, ast.SAO):
-                    if note.accid is not None:
-                        accid[note.solfa] = note.accid
-                    rel = SOLFA[note.solfa] + accid[note.solfa] + note.octav * 12
-                    tones.append(Tone(pitch=mod + rel))
-                elif isinstance(note, ast.Rest):
-                    tones.append(Tone(pitch=None))
-                elif isinstance(note, ast.Tied) and len(tones) == 0:
-                    warn("A tied note is found at the beginning of the score, which is considered as a rest")
-                    tones.append(Tone(pitch=None))
-                note_time = element.time
-                duration = Fraction(1, 2 ** note_time.und) * (2 - Fraction(1, 2 ** note_time.dot))
-                duration *= base
-                tones[-1].extend(duration * sec, element)
-                ctr += duration
-            else:
-                if isinstance(element, ast.Rated):
-                    ratio = element.ratio
+            match element:
+                case ast.TimedNote(note=note, time=time):
+                    if isinstance(note, ast.SAO):
+                        if note.accid is not None:
+                            accid[note.solfa] = note.accid
+                        rel = SOLFA[note.solfa] + accid[note.solfa] + note.octav * 12
+                        tones.append(Tone(pitch=mod + rel))
+                    elif isinstance(note, ast.Rest):
+                        tones.append(Tone(pitch=None))
+                    elif len(tones) == 0:
+                        warn("A tied note is found at the beginning of the score, which is considered as a rest")
+                        tones.append(Tone(pitch=None))
+                    duration = Fraction(1, 2 ** time.und) * (2 - Fraction(1, 2 ** time.dot))
+                    duration *= base
+                    tones[-1].extend(duration * sec, element)
+                    ctr += duration
+                case ast.Rated(ratio=ratio, inner=inner):
                     ratio_n = ratio.n
                     ratio_d = ratio.d if ratio.d is not None else 2 ** (ratio_n.bit_length() - 1)
                     ratio_value = Fraction(ratio_n, ratio_d)
-                    visit(element.inner, base / ratio_value)
-                elif isinstance(element, ast.Angled):
-                    for inner in element.inners:
+                    visit(inner, base / ratio_value)
+                case ast.Angled(inners=inners):
+                    for inner in inners:
                         visit(inner, base / 2)
-                elif isinstance(element, ast.Braced):
-                    for inner in element.inners:
+                case ast.Braced(inners=inners):
+                    for inner in inners:
                         visit(inner, base)
 
         for element in measure.elements:
