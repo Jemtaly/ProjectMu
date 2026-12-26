@@ -7,30 +7,9 @@ from . import semantic
 from .tone import Tone
 
 
-SOLFA: dict[ast.Solfa, int] = {
-    "1":  0,
-    "2":  2,
-    "3":  4,
-    "4":  5,
-    "5":  7,
-    "6":  9,
-    "7": 11,
-}
-
-ALPHA: dict[ast.Alpha, int] = {
-    "C": -9,
-    "D": -7,
-    "E": -5,
-    "F": -4,
-    "G": -2,
-    "A":  0,
-    "B":  2,
-}
-
-
 def flatten(music: ast.Music, output: TextIO = sys.stderr) -> list[Tone]:
-    tones: list[Tone] = []
     measure_num = 0
+    tones: list[Tone] = []
 
     def warn(message: str) -> None:
         output.write(f"\033[1;33mWarning:\033[0m {message}\n")
@@ -46,59 +25,23 @@ def flatten(music: ast.Music, output: TextIO = sys.stderr) -> list[Tone]:
                 expand(item, config)
             else:
                 measure_num += 1
-                visit_measure(item, config)
-
-    def visit_measure(measure: ast.Measure, config: semantic.ActiveConfig) -> None:
-        resolved = config.require_complete()
-        mode = resolved.key
-        meter = resolved.meter
-        tempo = resolved.tempo
-
-        sao = mode.sao
-        srn = SOLFA[sao.solfa] + (sao.accid if sao.accid is not None else 0) + sao.octav * 12
-        aao = mode.aao
-        arn = ALPHA[aao.alpha] + (aao.accid if aao.accid is not None else 0) + aao.octav * 12
-        mod = arn - srn
-        sec = 60 * meter.d / tempo
-        mtr = Fraction(meter.n, meter.d)
-
-        accid: dict[ast.Solfa, int] = {"1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0}
-        ctr = Fraction(0)
-
-        def visit(element: ast.Element, base: Fraction = Fraction(1, 4)):
-            nonlocal ctr
-            match element:
-                case ast.TimedNote(note=note, time=time):
-                    if isinstance(note, ast.SAO):
-                        if note.accid is not None:
-                            accid[note.solfa] = note.accid
-                        rel = SOLFA[note.solfa] + accid[note.solfa] + note.octav * 12
-                        tones.append(Tone(pitch=mod + rel))
-                    elif isinstance(note, ast.Rest):
+                resolved = config.require_complete()
+                mod = resolved.mod
+                sec = resolved.sec
+                mtr = resolved.mtr
+                ctr = Fraction(0)
+                for timed_note in item.notes:
+                    if isinstance(timed_note.note, semantic.ResolvedSAO):
+                        tones.append(Tone(pitch=mod + timed_note.note.relative))
+                    elif isinstance(timed_note.note, ast.Rest):
                         tones.append(Tone(pitch=None))
                     elif len(tones) == 0:
                         warn("A tied note is found at the beginning of the score, which is considered as a rest")
                         tones.append(Tone(pitch=None))
-                    duration = Fraction(1, 2 ** time.und) * (2 - Fraction(1, 2 ** time.dot))
-                    duration *= base
-                    tones[-1].extend(duration * sec, element)
-                    ctr += duration
-                case ast.Rated(ratio=ratio, inner=inner):
-                    ratio_n = ratio.n
-                    ratio_d = ratio.d if ratio.d is not None else 2 ** (ratio_n.bit_length() - 1)
-                    ratio_value = Fraction(ratio_n, ratio_d)
-                    visit(inner, base / ratio_value)
-                case ast.Angled(inners=inners):
-                    for inner in inners:
-                        visit(inner, base / 2)
-                case ast.Braced(inners=inners):
-                    for inner in inners:
-                        visit(inner, base)
-
-        for element in measure.elements:
-            visit(element)
-        if ctr != mtr:
-            warn(f"Measure {measure_num} has wrong time signature, expected {mtr}, got {ctr}")
+                    tones[-1].extend(timed_note.duration * sec, timed_note.element)
+                    ctr += timed_note.duration
+                if ctr != mtr:
+                    warn(f"Measure {measure_num} has wrong time signature, expected {mtr}, got {ctr}")
 
     expand(semantic.bind_music(music), semantic.ActiveConfig())
     return tones

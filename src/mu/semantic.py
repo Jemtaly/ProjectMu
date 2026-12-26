@@ -1,6 +1,29 @@
 from dataclasses import dataclass, field
+from fractions import Fraction
+from typing import Iterable
 
 from . import ast
+
+
+SOLFA: dict[ast.Solfa, int] = {
+    "1":  0,
+    "2":  2,
+    "3":  4,
+    "4":  5,
+    "5":  7,
+    "6":  9,
+    "7": 11,
+}
+
+ALPHA: dict[ast.Alpha, int] = {
+    "C": -9,
+    "D": -7,
+    "E": -5,
+    "F": -4,
+    "G": -2,
+    "A":  0,
+    "B":  2,
+}
 
 
 @dataclass
@@ -55,7 +78,14 @@ class ActiveConfig:
             raise ValueError("Configuration 'meter' is not available at measure")
         if self.tempo is None:
             raise ValueError("Configuration 'tempo' is not available at measure")
-        return ResolvedConfig(key=self.key, meter=self.meter, tempo=self.tempo)
+        sao = self.key.sao
+        srn = SOLFA[sao.solfa] + (sao.accid if sao.accid is not None else 0) + sao.octav * 12
+        aao = self.key.aao
+        arn = ALPHA[aao.alpha] + (aao.accid if aao.accid is not None else 0) + aao.octav * 12
+        mod = arn - srn
+        sec = 60 * self.meter.d / self.tempo
+        mtr = Fraction(self.meter.n, self.meter.d)
+        return ResolvedConfig(mod=mod, sec=sec, mtr=mtr)
 
     def resolve_key(self, value: ast.Mode | ast.Inherit) -> ast.Mode | None:
         if isinstance(value, ast.Inherit):
@@ -77,15 +107,35 @@ class ActiveConfig:
 class ResolvedConfig:
     """The complete configuration required to convert one measure."""
 
-    key: ast.Mode
-    meter: ast.Metre
-    tempo: int
+    mod: int
+    sec: float
+    mtr: Fraction
+
+
+@dataclass
+class ResolvedSAO:
+    relative: int
+
+
+ResolvedNote = ResolvedSAO | ast.Rest | ast.Tied
+
+
+@dataclass
+class ResolvedTimedNote:
+    note: ResolvedNote
+    duration: Fraction
+    element: ast.TimedNote
+
+
+@dataclass
+class ResolvedMeasure:
+    notes: list[ResolvedTimedNote]
 
 
 @dataclass
 class BoundGroup:
     bindings: ConfigBindings
-    items: "list[ast.Setting | ast.Measure | BoundGroup]"
+    items: "list[ast.Setting | ResolvedMeasure | BoundGroup]"
 
 
 @dataclass
@@ -112,6 +162,38 @@ class DefinitionTable:
         raise ValueError(f"Group not found: {'.'.join(path)}")
 
 
+def resolve_measure(measure: ast.Measure) -> ResolvedMeasure:
+    accid: dict[ast.Solfa, int] = {solfa: 0 for solfa in SOLFA}
+
+    def visit(element: ast.Element, base: Fraction = Fraction(1, 4)) -> Iterable[ResolvedTimedNote]:
+        match element:
+            case ast.TimedNote(note=note, time=note_time):
+                match note:
+                    case ast.SAO(solfa=solfa, accid=acc, octav=octav):
+                        if acc is not None:
+                            accid[solfa] = acc
+                        rel = SOLFA[solfa] + accid[solfa] + octav * 12
+                        resolved_note = ResolvedSAO(relative=rel)
+                    case _:
+                        resolved_note = note
+                duration = Fraction(1, 2 ** note_time.und) * (2 - Fraction(1, 2 ** note_time.dot))
+                duration *= base
+                yield ResolvedTimedNote(note=resolved_note, duration=duration, element=element)
+            case ast.Rated(ratio=ratio, inner=inner):
+                ratio_n = ratio.n
+                ratio_d = ratio.d if ratio.d is not None else 2 ** (ratio_n.bit_length() - 1)
+                ratio_value = Fraction(ratio_n, ratio_d)
+                yield from visit(inner, base / ratio_value)
+            case ast.Angled(inners=inners):
+                for inner in inners:
+                    yield from visit(inner, base / 2)
+            case ast.Braced(inners=inners):
+                for inner in inners:
+                    yield from visit(inner, base)
+
+    return ResolvedMeasure(notes=[note for element in measure.elements for note in visit(element)])
+
+
 def bind_group(
     group: ast.Group,
     bindings: ConfigBindings,
@@ -119,7 +201,7 @@ def bind_group(
     table: DefinitionTable,
 ) -> BoundGroup:
     active = bindings.copy()
-    items: list[ast.Setting | ast.Measure | BoundGroup] = []
+    items: list[ast.Setting | ResolvedMeasure | BoundGroup] = []
 
     for item in group.items:
         if isinstance(item, ast.Setting):
@@ -136,7 +218,7 @@ def bind_group(
         elif isinstance(item, ast.Use):
             items.append(table.resolve(item.path, path))
         else:
-            items.append(item)
+            items.append(resolve_measure(item))
 
     return BoundGroup(bindings=bindings, items=items)
 
