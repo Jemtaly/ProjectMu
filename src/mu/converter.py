@@ -32,6 +32,9 @@ def flatten(music: ast.Music, output: TextIO = sys.stderr) -> list[Tone]:
     tones: list[Tone] = []
     measure_num = 0
 
+    def warn(message: str) -> None:
+        output.write(f"\033[1;33mWarning:\033[0m {message}\n")
+
     def expand(group: semantic.BoundGroup, caller: semantic.ActiveConfig) -> None:
         nonlocal measure_num
         config = group.bindings.resolve(caller)
@@ -74,7 +77,7 @@ def flatten(music: ast.Music, output: TextIO = sys.stderr) -> list[Tone]:
                 elif isinstance(note, ast.Rest):
                     tones.append(Tone(pitch=None))
                 elif isinstance(note, ast.Tied) and len(tones) == 0:
-                    output.write("Warning: A tied note is found at the beginning of the score, which is considered as a rest\n")
+                    warn("A tied note is found at the beginning of the score, which is considered as a rest")
                     tones.append(Tone(pitch=None))
                 note_time = element.time
                 duration = Fraction(1, 2 ** note_time.und) * (2 - Fraction(1, 2 ** note_time.dot))
@@ -98,7 +101,7 @@ def flatten(music: ast.Music, output: TextIO = sys.stderr) -> list[Tone]:
         for element in measure.elements:
             visit(element)
         if ctr != mtr:
-            output.write(f"Warning: Measure {measure_num} has wrong time signature, expected {mtr}, got {ctr}\n")
+            warn(f"Measure {measure_num} has wrong time signature, expected {mtr}, got {ctr}")
 
     expand(semantic.bind_music(music), semantic.ActiveConfig())
     return tones

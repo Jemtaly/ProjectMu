@@ -1,4 +1,5 @@
 import argparse
+import io
 import json
 import subprocess
 import sys
@@ -31,11 +32,12 @@ class DemoSettings:
     font_size: int
     line_height: float
     prompt: str = f"\033[1;32muser@host\033[0m:\033[1;34m~/{ROOT.name}\033[0m$ "
-    prefix: float = 0.6
-    suffix: float = 0.4
-    after: float = 0.25
-    delay: float = 0.035
-    end: float = 0.1
+    prefix: float = 0.5
+    typing: float = 0.025
+    suffix: float = 0.5
+    processing: float = 0.5
+    delay: float = 0.5
+    final: float = 0.5
 
     def transcribe(
         self,
@@ -69,6 +71,7 @@ class DemoSettings:
         factory: Callable[[Console], Terminal],
         command: str,
         output: Path,
+        warnings: str,
     ) -> float:
         with output.open("w", encoding="utf-8", newline="\n") as file:
             header: dict[str, int | dict[str, str]] = {
@@ -88,10 +91,13 @@ class DemoSettings:
             start += self.prefix
             for char in command:
                 write(start, char)
-                start += self.delay
+                start += self.typing
             start += self.suffix
             write(start, "\r\n")
-            start += self.after
+            start += self.processing
+            for line in warnings.splitlines():
+                write(start, line + "\r\n")
+            start += self.delay
 
             self.transcribe(tones, factory, write, start)
 
@@ -106,11 +112,12 @@ class DemoSettings:
         cast: Path,
         gif: Path,
         video: Path,
+        warnings: str,
     ) -> None:
         # Save the audio for the given tones to the specified WAV file
         self.audio.save(tones, wave)
         # Save the terminal demo as a cast file and get the start time and duration
-        start = self.save_cast(tones, factory, command, cast)
+        start = self.save_cast(tones, factory, command, cast, warnings)
         # Render the terminal demo as a GIF using the agg executable
         subprocess.run([
             self.agg,
@@ -120,7 +127,7 @@ class DemoSettings:
             "--line-height", str(self.line_height),
             "--theme", self.theme,
             "--idle-time-limit", "inf",
-            "--last-frame-duration", str(self.end),
+            "--last-frame-duration", str(self.final),
             cast,
             gif,
         ], check=True)
@@ -152,6 +159,7 @@ def main() -> None:
     mode.add_argument("-s", "--score", dest="view", action="store_const", const="score", help="record score highlighting")
     mode.add_argument("-p", "--piano", dest="view", action="store_const", const="piano", help="record piano display")
     add_audio_arguments(parser)
+    parser.add_argument("--ignore-warnings", action="store_true", help="ignore warnings during rendering")
     parser.add_argument("--output", type=Path, required=True, help="output directory")
     parser.add_argument("--agg", default="agg", help="path to the agg executable")
     parser.add_argument("--ffmpeg", default="ffmpeg", help="path to the ffmpeg executable")
@@ -170,7 +178,9 @@ def main() -> None:
     text = file.read_text(encoding="utf-8")
     source = TextSource(name=name, text=text)
     music = parse_music(TextBuffer(source))
-    tones = flatten(music)
+    buffer = io.StringIO()
+    tones = flatten(music, buffer)
+    warnings = "" if args.ignore_warnings else buffer.getvalue()
 
     try:
         shown_filename = file.relative_to(ROOT).as_posix()
@@ -214,7 +224,7 @@ def main() -> None:
         factory = lambda output: Piano(output)
     else:
         factory = lambda output: Score(output, text)
-    settings.render(tones, factory, command, wave, cast, gif, video)
+    settings.render(tones, factory, command, wave, cast, gif, video, warnings)
 
 
 if __name__ == "__main__":
