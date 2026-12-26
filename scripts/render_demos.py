@@ -1,10 +1,7 @@
 import argparse
-import io
 import json
-import os
 import subprocess
 import sys
-from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -18,23 +15,8 @@ from mu.converter import flatten
 from mu.parser import TextBuffer, TextSource, parse_music
 from mu.piano import Piano
 from mu.score import Score
-from mu.terminal import Terminal
+from mu.terminal import BufferConsole, Console, Terminal
 from mu.tone import Tone
-
-
-@contextmanager
-def terminal_size(columns: int, lines: int):
-    previous = {key: os.environ.get(key) for key in ("COLUMNS", "LINES")}
-    os.environ["COLUMNS"] = str(columns)
-    os.environ["LINES"] = str(lines)
-    try:
-        yield
-    finally:
-        for key, value in previous.items():
-            if value is None:
-                os.environ.pop(key, None)
-            else:
-                os.environ[key] = value
 
 
 @dataclass
@@ -58,17 +40,15 @@ class DemoSettings:
     def transcribe(
         self,
         tones: list[Tone],
-        factory: Callable[[io.StringIO], Terminal],
+        factory: Callable[[Console], Terminal],
         write: Callable[[float, str], None],
         start: float,
     ) -> None:
-        buffer = io.StringIO()
-        view = factory(buffer)
+        console = BufferConsole((self.cols, self.rows))
+        view = factory(console)
 
         def collect(count: int) -> None:
-            write(start + count / self.audio.sr, buffer.getvalue())
-            buffer.seek(0)
-            buffer.truncate()
+            write(start + count / self.audio.sr, console.drain())
 
         with view:
             collect(0)
@@ -86,7 +66,7 @@ class DemoSettings:
     def save_cast(
         self,
         tones: list[Tone],
-        factory: Callable[[io.StringIO], Terminal],
+        factory: Callable[[Console], Terminal],
         command: str,
         output: Path,
     ) -> float:
@@ -113,15 +93,14 @@ class DemoSettings:
             write(start, "\r\n")
             start += self.after
 
-            with terminal_size(self.cols, self.rows):
-                self.transcribe(tones, factory, write, start)
+            self.transcribe(tones, factory, write, start)
 
         return start
 
     def render(
         self, 
         tones: list[Tone],
-        factory: Callable[[io.StringIO], Terminal],
+        factory: Callable[[Console], Terminal],
         command: str,
         wave: Path,
         cast: Path,
@@ -230,7 +209,7 @@ def main() -> None:
     gif = work / "demo.gif"
     video = work / "demo.mp4"
     mode = args.view
-    factory: Callable[[io.StringIO], Terminal]
+    factory: Callable[[Console], Terminal]
     if mode == "piano":
         factory = lambda output: Piano(output)
     else:

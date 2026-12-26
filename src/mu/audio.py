@@ -10,6 +10,7 @@ import numpy as np
 from .terminal import Terminal
 from .tone import Tone
 
+
 Func = Callable[[np.ndarray, float], np.ndarray]
 
 

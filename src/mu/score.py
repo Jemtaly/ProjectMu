@@ -1,12 +1,11 @@
-import shutil
 import unicodedata
 from bisect import bisect_right
 from dataclasses import dataclass, field
 from functools import partial
-from typing import Iterable, TextIO
+from typing import Iterable
 
 from .ast import Span
-from .terminal import Event, Terminal
+from .terminal import Console, Event, Terminal
 from .tone import Tone
 
 
@@ -18,7 +17,7 @@ class Row:
 
 
 class Score(Terminal):
-    def __init__(self, output: TextIO, text: str):
+    def __init__(self, output: Console, text: str):
         super().__init__(output)
         self.text = text
         self.size = (0, 0)
@@ -56,7 +55,7 @@ class Score(Terminal):
             col += cells
 
     def show(self, span: Span) -> None:
-        size = shutil.get_terminal_size()
+        size = self.output.size
         width, height = size
         if size != self.size:
             self.size = size

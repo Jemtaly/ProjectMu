@@ -1,12 +1,12 @@
 import argparse
-import sys
 from pathlib import Path
 
-from .parser import TextSource, TextBuffer, parse_music
+from .audio import FUNCS, AudioSettings
 from .converter import flatten
-from .audio import AudioSettings, FUNCS
+from .parser import TextBuffer, TextSource, parse_music
 from .piano import Piano
 from .score import Score
+from .terminal import STDOUT
 
 
 def add_audio_arguments(parser: argparse.ArgumentParser) -> None:
@@ -51,9 +51,9 @@ def main():
     if args.output is not None:
         settings.save(tones, args.output)
     elif args.view == "score":
-        settings.play(tones, Score(sys.stdout, text))
+        settings.play(tones, Score(STDOUT, text))
     elif args.view == "piano":
-        settings.play(tones, Piano(sys.stdout))
+        settings.play(tones, Piano(STDOUT))
 
 if __name__ == "__main__":
     main()
