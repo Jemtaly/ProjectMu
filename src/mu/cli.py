@@ -10,12 +10,12 @@ from .terminal import STDOUT
 
 
 def add_audio_arguments(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("-t", "--timbre", type=str, choices=FUNCS, default=next(iter(FUNCS)), help="timbre of the output sound")
-    parser.add_argument("-r", "--sample-rate", type=int, default=44100, help="sample rate of the output sound")
-    parser.add_argument("-w", "--sample-width", type=int, default=2, choices=[1, 2], help="sample width of the output sound")
-    parser.add_argument("-a", "--attack", type=float, default=0.02, help="attack time of the output sound")
-    parser.add_argument("-d", "--decay", type=float, default=0.02, help="decay time of the output sound")
-    parser.add_argument("-v", "--volume", type=float, default=0.8, help="volume of the output sound")
+    parser.add_argument("-t", "--timbre", metavar="TIMBRE", type=str, choices=FUNCS, default=next(iter(FUNCS)), help="timbre of the output sound (choices: %(choices)s, default: %(default)s)")
+    parser.add_argument("-r", "--sample-rate", type=int, default=44100, help="sample rate of the output sound (default: %(default)s)")
+    parser.add_argument("-w", "--sample-width", type=int, default=2, choices=[1, 2], help="sample width of the output sound (default: %(default)s)")
+    parser.add_argument("-a", "--attack", type=float, default=0.02, help="attack time of the output sound (default: %(default)s)")
+    parser.add_argument("-d", "--decay", type=float, default=0.02, help="decay time of the output sound (default: %(default)s)")
+    parser.add_argument("-v", "--volume", type=float, default=0.8, help="volume of the output sound (default: %(default)s)")
 
 
 def audio_settings(args: argparse.Namespace) -> AudioSettings:

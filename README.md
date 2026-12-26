@@ -31,7 +31,7 @@ cd ProjectMu
 python -m pip install .
 ```
 
-如果你想要启用音频播放功能（需要额外安装 `pyaudio`），可以使用以下命令安装：
+如果想要启用音频播放功能（需要额外安装 `pyaudio`）可使用以下命令安装：
 
 ```bash
 python -m pip install ".[play]"
@@ -61,12 +61,12 @@ python -m mu -h
 输出:
 
 ```
-usage: mu [-h] (-o OUTPUT | -s | -p) [-t {sn,pl,sq,tr,st}]
-          [-r SAMPLE_RATE] [-w {1,2}] [-a ATTACK] [-d DECAY]
-          [-v VOLUME]
+usage: mu [-h] (-o OUTPUT | -s | -p)
+          [-t {sine,detuned,square,triangle,sawtooth}] [-r SAMPLE_RATE]
+          [-w {1,2}] [-a ATTACK] [-d DECAY] [-v VOLUME]
           filename
 
-ProjectMu - A Numbered Notation Score Compiler
+ProjectMu - A Numbered Musical Notation Tool
 
 positional arguments:
   filename              path to the input numbered notation score file
@@ -77,37 +77,41 @@ options:
                         output wav file path
   -s, --score           play with score highlighting
   -p, --piano           play with piano display
-  -t {sn,pl,sq,tr,st}, --timbre {sn,pl,sq,tr,st}
-                        timbre of the output sound
+  -t TIMBRE, --timbre TIMBRE
+                        timbre of the output sound (choices:
+                        sine, detuned, square, triangle, sawtooth,
+                        default: sine)
   -r SAMPLE_RATE, --sample-rate SAMPLE_RATE
-                        sample rate of the output sound
+                        sample rate of the output sound (default: 44100)
   -w {1,2}, --sample-width {1,2}
-                        sample width of the output sound
+                        sample width of the output sound (default: 2)
   -a ATTACK, --attack ATTACK
-                        attack time of the output sound
+                        attack time of the output sound (default: 0.02)
   -d DECAY, --decay DECAY
-                        decay time of the output sound
+                        decay time of the output sound (default: 0.02)
   -v VOLUME, --volume VOLUME
-                        volume of the output sound
+                        volume of the output sound (default: 0.8)
 ```
 
 你可以通过以下命令将简谱文件 `examples/Bad Apple!!.μ` 转换为音频文件 `Bad Apple!!.wav`：
 
 ```bash
-mu -o 'Bad Apple!!.wav' -t sn 'examples/Bad Apple!!.μ'
+mu -o 'Bad Apple!!.wav' --timbre square 'examples/Bad Apple!!.μ'
 ```
 
 如果安装了 `pyaudio`，你也可以直接播放音频：
 
 ```bash
-mu -p -t sn 'examples/Bad Apple!!.μ'
+mu --score --timbre square 'examples/Bad Apple!!.μ'
 ```
 
-`--output`、`--score` 和 `--piano` 互斥，必须选择其中一个。`--piano` 显示钢琴键盘，`--score` 可跟随原谱播放，高亮当前音符、休止符或延长符：
+或
 
 ```bash
-mu --score 'examples/Lemon.μ'
+mu --piano --timbre square 'examples/Bad Apple!!.μ'
 ```
+
+`--output`、`--score` 和 `--piano` 互斥，必须选择其中一个。`--piano` 显示钢琴键盘，`--score` 可跟随原谱播放，高亮当前音符、休止符或延长符。
 
 ## 简谱语法
 
@@ -133,19 +137,19 @@ use grace // 重复主题
 
 ### 音符语法
 
-| 符号 | 说明 |
-| --- | --- |
-| `1` ~ `7` | 音符 |
-| `0` | 休止符 |
-| `#` | 升号（加在数字前） |
-| `b` | 降号（同上） |
-| `@` | 还原号（同上） |
-| `'` | 将当前音符升高八度（加在数字后） |
-| `,` | 将当前音符降低八度（同上） |
-| `-` | 延续前一个音符 |
-| `.` | 附点 |
-| `_` | 将当前时值减半，可重复使用，如 `1_`、`1__` |
-| `<...>` | 将其中所有元素的时值减半 |
-| `{...}` | 组合其中的元素 |
-| `[n]{...}` | `n` 连音 |
-| `[n:d]{...}` | 指定基础单位为 `d` 的 `n` 连音 |
+| 符号           | 说明                                           |
+| -------------- | ---------------------------------------------- |
+| `1` ~ `7`  | 音符                                           |
+| `0`          | 休止符                                         |
+| `#`          | 升号（加在数字前）                             |
+| `b`          | 降号（同上）                                   |
+| `@`          | 还原号（同上）                                 |
+| `'`          | 将当前音符升高八度（加在数字后）               |
+| `,`          | 将当前音符降低八度（同上）                     |
+| `-`          | 延续前一个音符                                 |
+| `.`          | 附点                                           |
+| `_`          | 将当前时值减半，可重复使用，如 `1_`、`1__` |
+| `<...>`      | 将其中所有元素的时值减半                       |
+| `{...}`      | 组合其中的元素                                 |
+| `[n]{...}`   | `n` 连音                                     |
+| `[n:d]{...}` | 指定基础单位为 `d` 的 `n` 连音             |
