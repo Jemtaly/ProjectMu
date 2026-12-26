@@ -8,13 +8,13 @@ ProjectMu is a tool for generating audio files in .wav format from numbered musi
 
 以下为《悲怆奏鸣曲》第二乐章示例乐谱的有声演示。
 
-- 钢琴模式
+- 钢琴键盘模式
 
-  https://github.com/user-attachments/assets/fa11bbf7-f902-4b23-b790-8013021fc727
+  https://github.com/user-attachments/assets/4de5f1e2-0881-4aef-968e-838836fabff1
 
-- 简谱模式
+- 原谱高亮模式
 
-  https://github.com/user-attachments/assets/654826d9-ec71-47c9-ac39-ab7c12410bda
+  https://github.com/user-attachments/assets/dce756a6-3c02-402f-a6a0-ea1ab5064fea
 
 ## 安装和使用
 
