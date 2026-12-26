@@ -64,7 +64,7 @@ class Score(Terminal):
 
         row = bisect_right(self.rows, part.origin.span.start, key=lambda r: r.offset) - 1
         top = max(min(row - height // 2, len(self.rows) - height), 0)
-        highlights = sorted([part.origin.span, *(use.span for use in part.path)], key=lambda selected: selected.start)
+        highlights = sorted([part.origin.span, *(use.span for use in part.trace)], key=lambda selected: selected.start)
         for i, r in enumerate(self.rows[top:top + height]):
             line = ""
             cursor = 0

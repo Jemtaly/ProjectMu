@@ -4,28 +4,28 @@ from typing import TextIO
 
 from . import ast
 from . import semantic
-from .tone import Tone
+from .tone import Tone, TonePart
 
 
 def flatten(music: semantic.ResolvedMusic, output: TextIO = sys.stderr) -> list[Tone]:
     tones: list[Tone] = []
 
-    def expand(group: semantic.ResolvedGroup, caller: semantic.ActiveConfig, path: tuple[ast.Use, ...]) -> None:
+    def expand(group: semantic.ResolvedGroup, caller: semantic.ActiveConfig, trace: tuple[ast.Use, ...]) -> None:
         config = group.bindings.resolve(caller)
 
         def warn(message: str, span: ast.Span) -> None:
             output.write(f"\033[1;33mWarning:\033[0m {message}\n")
             row, col = music.source.get_row_col(span.start)
             output.write(f"         at {music.source.name}:{row}:{col}\n")
-            for use in path[::-1]:
+            for use in trace[::-1]:
                 row, col = music.source.get_row_col(use.span.start)
                 output.write(f"         in use at {music.source.name}:{row}:{col}\n")
 
         for item in group.items:
             match item:
-                case semantic.ResolvedUse(group=used, origin=use):
-                    expand(used, config, (*path, use) if use is not None else path)
-                case semantic.ResolvedMeasure(notes=notes):
+                case semantic.ResolvedUse(group=inner, origin=origin):
+                    expand(inner, config, (*trace, origin) if origin is not None else trace)
+                case semantic.ResolvedMeasure(notes=notes, origin=origin):
                     resolved = config.require_complete()
                     mod = resolved.mod
                     sec = resolved.sec
@@ -39,10 +39,10 @@ def flatten(music: semantic.ResolvedMusic, output: TextIO = sys.stderr) -> list[
                         elif len(tones) == 0:
                             warn("A tied note is found at the beginning of the score, which is considered as a rest", timed_note.origin.span)
                             tones.append(Tone(pitch=None))
-                        tones[-1].extend(timed_note.duration * sec, timed_note.origin, path)
+                        tones[-1].extend(TonePart(timed_note.duration * sec, trace, timed_note.origin))
                         ctr += timed_note.duration
                     if ctr != mtr:
-                        warn(f"Measure has wrong time signature, expected {mtr}, got {ctr}", item.origin.span)
+                        warn(f"Measure has wrong time signature, expected {mtr}, got {ctr}", origin.span)
                 case _:
                     config.set(item, caller)
 

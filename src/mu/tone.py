@@ -6,7 +6,7 @@ from . import ast
 @dataclass(frozen=True)
 class TonePart:
     secs: float
-    path: tuple[ast.Use, ...]
+    trace: tuple[ast.Use, ...]
     origin: ast.TimedNote = field(compare=False)
 
 
@@ -15,8 +15,8 @@ class Tone:
     pitch: int | None
     parts: list[TonePart] = field(default_factory=lambda: [])
 
-    def extend(self, sec: float, origin: ast.TimedNote, path: tuple[ast.Use, ...]) -> None:
-        self.parts.append(TonePart(sec, path, origin))
+    def extend(self, part: TonePart) -> None:
+        self.parts.append(part)
 
     @property
     def total_secs(self) -> float:
