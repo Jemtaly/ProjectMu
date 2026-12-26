@@ -158,8 +158,8 @@ def main() -> None:
     parser.add_argument("--keep-intermediates", action="store_true", help="also save the cast files and WAV")
     parser.add_argument("--cols", type=int, default=80, help="number of terminal columns")
     parser.add_argument("--rows", type=int, default=24, help="number of terminal rows")
-    parser.add_argument("--theme", default="dracula", help="agg color theme")
-    parser.add_argument("--font-family", "--text-font-family", default="Consolas,DejaVu Sans Mono", help="comma-separated text font families")
+    parser.add_argument("--theme", default="asciinema", help="agg color theme")
+    parser.add_argument("--font-family", "--text-font-family", default="Consolas", help="comma-separated text font families")
     parser.add_argument("--font-size", type=int, default=20, help="font size in pixels")
     parser.add_argument("--line-height", type=float, default=1.4, help="line height multiplier")
 
