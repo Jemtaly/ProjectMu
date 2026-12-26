@@ -4,9 +4,8 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Iterable
 
-from .ast import Span
 from .terminal import Console, Event, Terminal
-from .tone import Tone
+from .tone import Tone, TonePart
 
 
 @dataclass
@@ -26,7 +25,7 @@ class Score(Terminal):
 
     def events(self, tone: Tone) -> Iterable[Event]:
         for part in tone.parts:
-            yield Event(part.secs, partial(self.show, part.origin.span))
+            yield Event(part.secs, partial(self.show, part))
 
     def layout(self, width: int) -> None:
         # Keep one entry per source character, even for tabs and wide characters.
@@ -54,7 +53,7 @@ class Score(Terminal):
             self.rows[-1].chars.append(ch)
             col += cells
 
-    def show(self, span: Span) -> None:
+    def show(self, part: TonePart) -> None:
         size = self.output.size
         width, height = size
         if size != self.size:
@@ -63,18 +62,22 @@ class Score(Terminal):
             self.output.write("\033[2J")
             self.screen = [""] * height
 
-        row = bisect_right(self.rows, span.start, key=lambda r: r.offset) - 1
+        row = bisect_right(self.rows, part.origin.span.start, key=lambda r: r.offset) - 1
         top = max(min(row - height // 2, len(self.rows) - height), 0)
+        highlights = sorted([part.origin.span, *(use.span for use in part.path)], key=lambda selected: selected.start)
         for i, r in enumerate(self.rows[top:top + height]):
-            start = max(span.start - r.offset, 0)
-            stop = min(span.stop - r.offset, len(r.chars))
-            if start < stop:
-                prefix = "".join(r.chars[:start])
-                active = "".join(r.chars[start:stop])
-                suffix = "".join(r.chars[stop:])
-                line = f"{prefix}\033[1;30;103m{active}\033[0m{suffix}"
-            else:
-                line = "".join(r.chars)
+            line = ""
+            cursor = 0
+            for selected in highlights:
+                start = max(selected.start - r.offset, cursor)
+                stop = min(selected.stop - r.offset, len(r.chars))
+                if start < stop:
+                    prefix = "".join(r.chars[cursor:start])
+                    active = "".join(r.chars[start:stop])
+                    line += f"{prefix}\033[1;30;107m{active}\033[0m"
+                    cursor = stop
+            suffix = "".join(r.chars[cursor:])
+            line += suffix
             if r.lineno is not None:
                 label = str(r.lineno)[:3].rjust(3)
             else:
