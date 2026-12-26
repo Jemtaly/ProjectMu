@@ -125,29 +125,36 @@ ResolvedNote = ResolvedSAO | ast.Rest | ast.Tied
 class ResolvedTimedNote:
     note: ResolvedNote
     duration: Fraction
-    element: ast.TimedNote
+    origin: ast.TimedNote
 
 
 @dataclass
 class ResolvedMeasure:
     notes: list[ResolvedTimedNote]
+    origin: ast.Measure
 
 
 @dataclass
-class BoundGroup:
+class ResolvedUse:
+    group: "ResolvedGroup"
+    origin: ast.Use | None = None
+
+
+@dataclass
+class ResolvedGroup:
     bindings: ConfigBindings
-    items: "list[ast.Setting | ResolvedMeasure | BoundGroup]"
+    items: "list[ast.Setting | ResolvedMeasure | ResolvedUse]"
 
 
 @dataclass
-class BoundMusic:
-    root: BoundGroup
+class ResolvedMusic:
+    root: ResolvedGroup
     source: TextSource
 
 
 @dataclass
 class DefinitionTable:
-    by_path: dict[tuple[str, ...], BoundGroup] = field(default_factory=lambda: {})
+    by_path: dict[tuple[str, ...], ResolvedGroup] = field(default_factory=lambda: {})
     declared_paths: set[tuple[str, ...]] = field(default_factory=lambda: set())
 
     def reserve(self, path: tuple[str, ...]) -> None:
@@ -155,10 +162,10 @@ class DefinitionTable:
             raise ValueError(f"Duplicate group name: {'.'.join(path)}")
         self.declared_paths.add(path)
 
-    def add(self, path: tuple[str, ...], group: BoundGroup) -> None:
+    def add(self, path: tuple[str, ...], group: ResolvedGroup) -> None:
         self.by_path[path] = group
 
-    def resolve(self, path: tuple[str, ...], scope: tuple[str, ...]) -> BoundGroup:
+    def resolve(self, path: tuple[str, ...], scope: tuple[str, ...]) -> ResolvedGroup:
         while True:
             group = self.by_path.get(scope + path)
             if group is not None:
@@ -185,7 +192,7 @@ def resolve_measure(measure: ast.Measure) -> ResolvedMeasure:
                         resolved_note = note
                 duration = Fraction(1, 2 ** note_time.und) * (2 - Fraction(1, 2 ** note_time.dot))
                 duration *= base
-                yield ResolvedTimedNote(note=resolved_note, duration=duration, element=element)
+                yield ResolvedTimedNote(note=resolved_note, duration=duration, origin=element)
             case ast.Rated(ratio=ratio, inner=inner):
                 ratio_n = ratio.n
                 ratio_d = ratio.d if ratio.d is not None else 2 ** (ratio_n.bit_length() - 1)
@@ -198,7 +205,7 @@ def resolve_measure(measure: ast.Measure) -> ResolvedMeasure:
                 for inner in inners:
                     yield from visit(inner, base)
 
-    return ResolvedMeasure(notes=[note for element in measure.elements for note in visit(element)])
+    return ResolvedMeasure(notes=[note for element in measure.elements for note in visit(element)], origin=measure)
 
 
 def bind_group(
@@ -206,9 +213,9 @@ def bind_group(
     bindings: ConfigBindings,
     path: tuple[str, ...],
     table: DefinitionTable,
-) -> BoundGroup:
+) -> ResolvedGroup:
     active = bindings.copy()
-    items: list[ast.Setting | ResolvedMeasure | BoundGroup] = []
+    items: list[ast.Setting | ResolvedMeasure | ResolvedUse] = []
     for item in group.items:
         if isinstance(item, ast.Setting):
             active.set(item)
@@ -220,14 +227,14 @@ def bind_group(
             table.add(child_path, child)
         elif isinstance(item, ast.Scope):
             child = bind_group(item.group, active.copy(), path, table)
-            items.append(child)
+            items.append(ResolvedUse(group=child))
         elif isinstance(item, ast.Use):
-            items.append(table.resolve(item.path, path))
+            items.append(ResolvedUse(group=table.resolve(item.path, path), origin=item))
         else:
             items.append(resolve_measure(item))
-    return BoundGroup(bindings=bindings, items=items)
+    return ResolvedGroup(bindings=bindings, items=items)
 
 
-def bind_music(music: ast.Music) -> BoundMusic:
+def bind_music(music: ast.Music) -> ResolvedMusic:
     root = bind_group(music.root, ConfigBindings(), (), DefinitionTable())
-    return BoundMusic(root=root, source=music.source)
+    return ResolvedMusic(root=root, source=music.source)

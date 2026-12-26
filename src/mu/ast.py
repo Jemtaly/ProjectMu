@@ -10,6 +10,12 @@ ConfigName = Literal["key", "meter", "tempo"]
 
 
 @dataclass
+class Span:
+    start: int
+    stop: int
+
+
+@dataclass
 class Music:
     root: "Group"
     source: TextSource
@@ -52,17 +58,13 @@ class Scope:
 @dataclass
 class Use:
     path: "tuple[str, ...]"
+    span: "Span" = field(compare=False)
 
 
 @dataclass
 class Measure:
     elements: "list[Element]"
-
-
-@dataclass
-class Span:
-    start: int
-    stop: int
+    span: "Span" = field(compare=False)
 
 
 @dataclass

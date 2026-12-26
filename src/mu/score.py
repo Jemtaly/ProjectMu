@@ -26,7 +26,7 @@ class Score(Terminal):
 
     def events(self, tone: Tone) -> Iterable[Event]:
         for part in tone.parts:
-            yield Event(part.secs, partial(self.show, part.element.span))
+            yield Event(part.secs, partial(self.show, part.origin.span))
 
     def layout(self, width: int) -> None:
         # Keep one entry per source character, even for tabs and wide characters.

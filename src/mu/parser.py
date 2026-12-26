@@ -43,7 +43,10 @@ def parse_group(buff: TextBuffer) -> ast.Group:
             items.append(ast.TempoSetting(value=parse_bmp(buff)))
         elif try_parse_kw(buff, "use"):
             parse_ws(buff)
-            items.append(ast.Use(path=tuple(parse_path(buff))))
+            start = buff.tell()
+            path = tuple(parse_path(buff))
+            stop = buff.tell()
+            items.append(ast.Use(path=path, span=ast.Span(start=start, stop=stop)))
         else:
             told = buff.tell()
             try:
@@ -79,8 +82,10 @@ def parse_measure(buff: TextBuffer) -> ast.Measure:
             buff.seek(told)
             break
     parse_ws(buff)
+    start = buff.tell()
     parse_kw(buff, "|")
-    return ast.Measure(elements=elements)
+    stop = buff.tell()
+    return ast.Measure(elements=elements, span=ast.Span(start=start, stop=stop))
 
 
 def parse_element(buff: TextBuffer) -> ast.Element:
