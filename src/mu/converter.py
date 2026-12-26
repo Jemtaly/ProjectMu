@@ -4,10 +4,10 @@ from typing import TextIO
 
 from . import ast
 from . import semantic
-from .tone import Tone, TonePart
+from .tone import FlattenedMusic, Tone, TonePart
 
 
-def flatten(music: semantic.ResolvedMusic, output: TextIO = sys.stderr) -> list[Tone]:
+def flatten(music: semantic.ResolvedMusic, output: TextIO = sys.stderr) -> FlattenedMusic:
     tones: list[Tone] = []
 
     def expand(group: semantic.ResolvedGroup, caller: semantic.ActiveConfig, trace: tuple[ast.Use, ...]) -> None:
@@ -47,4 +47,4 @@ def flatten(music: semantic.ResolvedMusic, output: TextIO = sys.stderr) -> list[
                     config.set(item, caller)
 
     expand(music.root, semantic.ActiveConfig(), ())
-    return tones
+    return FlattenedMusic(tones=tones, source=music.source)

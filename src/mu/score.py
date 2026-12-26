@@ -4,8 +4,8 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Iterable
 
-from .terminal import Console, Event, Terminal
-from .tone import Tone, TonePart
+from .terminal import Console, Event, Terminal, TerminalFactory
+from .tone import FlattenedMusic, Tone, TonePart
 
 
 @dataclass
@@ -16,9 +16,9 @@ class Row:
 
 
 class Score(Terminal):
-    def __init__(self, output: Console, text: str):
+    def __init__(self, output: Console, music: FlattenedMusic):
         super().__init__(output)
-        self.text = text
+        self.text = music.source.text
         self.size = (0, 0)
         self.rows: list[Row] = []
         self.screen: list[str] = []
@@ -87,3 +87,8 @@ class Score(Terminal):
                 self.output.write(f"\033[{i + 1};1H\033[2K{line}")
                 self.screen[i] = line
         self.output.flush()
+
+
+class ScoreFactory(TerminalFactory):
+    def create(self, music: FlattenedMusic) -> Terminal:
+        return Score(self.output, music)

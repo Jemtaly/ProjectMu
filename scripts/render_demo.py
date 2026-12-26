@@ -14,12 +14,15 @@ from mu.source import TextBuffer, TextSource
 from mu.parser import parse_music
 from mu.semantic import bind_music
 from mu.converter import flatten
-from mu.tone import Tone
+from mu.tone import FlattenedMusic
 from mu.audio import AudioSettings
-from mu.terminal import BufferConsole, Console, Terminal
-from mu.piano import Piano
-from mu.score import Score
+from mu.terminal import BufferConsole, Console, TerminalFactory
+from mu.piano import PianoFactory
+from mu.score import ScoreFactory
 from mu.cli import add_audio_arguments, audio_settings
+
+
+TerminalFactoryType = Callable[[Console], TerminalFactory]
 
 
 @dataclass
@@ -43,13 +46,13 @@ class DemoSettings:
 
     def transcribe(
         self,
-        tones: list[Tone],
-        factory: Callable[[Console], Terminal],
+        music: FlattenedMusic,
+        factory: TerminalFactoryType,
         write: Callable[[float, str], None],
         start: float,
     ) -> float:
         console = BufferConsole((self.cols, self.rows))
-        view = factory(console)
+        view = factory(console).create(music)
 
         def collect(count: int) -> None:
             write(start + count / self.audio.sr, console.drain())
@@ -57,7 +60,7 @@ class DemoSettings:
         with view:
             collect(0)
             total = 0
-            for tone in tones:
+            for tone in music.tones:
                 elapsed = 0.0
                 for event in view.events(tone):
                     event.show()
@@ -70,8 +73,8 @@ class DemoSettings:
 
     def save_cast(
         self,
-        tones: list[Tone],
-        factory: Callable[[Console], Terminal],
+        music: FlattenedMusic,
+        factory: TerminalFactoryType,
         command: str,
         output: Path,
         warnings: str,
@@ -101,14 +104,14 @@ class DemoSettings:
             for line in warnings.splitlines():
                 write(start, line + "\r\n")
             start += self.delay
-            stop = self.transcribe(tones, factory, write, start)
+            stop = self.transcribe(music, factory, write, start)
             write(stop, self.prompt)
         return start
 
     def render(
         self, 
-        tones: list[Tone],
-        factory: Callable[[Console], Terminal],
+        music: FlattenedMusic,
+        factory: TerminalFactoryType,
         command: str,
         wave: Path,
         cast: Path,
@@ -117,9 +120,9 @@ class DemoSettings:
         warnings: str,
     ) -> None:
         # Save the audio for the given tones to the specified WAV file
-        self.audio.save(tones, wave)
+        self.audio.save(music, wave)
         # Save the terminal demo as a cast file and get the start time and duration
-        start = self.save_cast(tones, factory, command, cast, warnings)
+        start = self.save_cast(music, factory, command, cast, warnings)
         # Render the terminal demo as a GIF using the agg executable
         subprocess.run([
             self.agg,
@@ -221,12 +224,7 @@ def main() -> None:
     cast = work / "demo.cast"
     gif = work / "demo.gif"
     video = work / "demo.mp4"
-    mode = args.view
-    factory: Callable[[Console], Terminal]
-    if mode == "piano":
-        factory = lambda output: Piano(output)
-    else:
-        factory = lambda output: Score(output, text)
+    factory = PianoFactory if args.view == "piano" else ScoreFactory
     settings.render(tones, factory, command, wave, cast, gif, video, warnings)
 
 

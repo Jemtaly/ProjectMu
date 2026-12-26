@@ -7,8 +7,8 @@ from .semantic import bind_music
 from .converter import flatten
 from .audio import FUNCS, AudioSettings
 from .terminal import STDOUT
-from .piano import Piano
-from .score import Score
+from .piano import PianoFactory
+from .score import ScoreFactory
 
 
 def add_audio_arguments(parser: argparse.ArgumentParser) -> None:
@@ -54,9 +54,9 @@ def main():
     if args.output is not None:
         settings.save(tones, args.output)
     elif args.view == "score":
-        settings.play(tones, Score(STDOUT, text))
+        settings.play(tones, ScoreFactory(STDOUT))
     elif args.view == "piano":
-        settings.play(tones, Piano(STDOUT))
+        settings.play(tones, PianoFactory(STDOUT))
 
 if __name__ == "__main__":
     main()

@@ -1,8 +1,8 @@
 from functools import partial
 from typing import Iterable
 
-from .terminal import Console, Event, Terminal
-from .tone import Tone
+from .terminal import Console, Event, Terminal, TerminalFactory
+from .tone import FlattenedMusic, Tone
 
 
 wdct = {0: 0, 1: 2, 2: 4, 3: 5, 4: 7, 5: 9, 6: 11}
@@ -81,3 +81,8 @@ class Piano(Terminal):
                     self.output.write("█" if a == b == c == d else "▉" if a == b == c else "▌" if a == b and c == d else "▍" if b == c == d else "?")
             self.output.write("\033[0m")
         self.output.flush()
+
+
+class PianoFactory(TerminalFactory):
+    def create(self, music: FlattenedMusic) -> Terminal:
+        return Piano(self.output)

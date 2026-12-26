@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 
 from . import ast
+from .source import TextSource
 
 
 @dataclass(frozen=True)
@@ -21,3 +22,9 @@ class Tone:
     @property
     def total_secs(self) -> float:
         return sum(part.secs for part in self.parts)
+
+
+@dataclass
+class FlattenedMusic:
+    tones: list[Tone]
+    source: TextSource

@@ -7,8 +7,8 @@ from typing import Callable
 
 import numpy as np
 
-from .terminal import Terminal
-from .tone import Tone
+from .terminal import TerminalFactory
+from .tone import FlattenedMusic, Tone
 
 
 Func = Callable[[np.ndarray, float], np.ndarray]
@@ -47,26 +47,27 @@ class AudioSettings:
         data = self.func(fw, freq) * np.fmin(np.fmin(fw / self.attack, bw / self.decay), 1.0) * self.volume
         return (np.int16(data * 32767) if self.sw == 2 else np.uint8(data * 127 + 128)).tobytes()
 
-    def save(self, tones: list[Tone], output: Path) -> None:
+    def save(self, music: FlattenedMusic, output: Path) -> None:
         with wave.open(output.as_posix(), "wb") as file:
             file.setnchannels(1)
             file.setsampwidth(self.sw)
             file.setframerate(self.sr)
-            for tone in tones:
+            for tone in music.tones:
                 file.writeframes(self.gen_wave(tone))
 
-    def play(self, tones: list[Tone], view: Terminal) -> None:
+    def play(self, music: FlattenedMusic, factory: TerminalFactory) -> None:
         try:
             from pyaudio import PyAudio  # type: ignore
         except ImportError:
             print("pyaudio is not installed; cannot play audio.", file=sys.stderr)
             return
         pa = PyAudio()
+        view = factory.create(music)
         try:
             stream = pa.open(format=pa.get_format_from_width(self.sw), channels=1, rate=self.sr, output=True)
             try:
                 with view:
-                    for tone in tones:
+                    for tone in music.tones:
                         data = self.gen_wave(tone)
                         elapsed = 0.0
                         start = 0

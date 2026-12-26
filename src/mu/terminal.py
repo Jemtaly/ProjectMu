@@ -5,7 +5,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Callable, Iterable
 
-from .tone import Tone
+from .tone import FlattenedMusic, Tone
 
 
 class Console(ABC):
@@ -80,5 +80,14 @@ class Terminal(ABC):
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        self.output.write("\033[0m\033[?1049l\033[?25h")
+        self.output.write("\033[?1049l\033[?25h")
         self.output.flush()
+
+
+class TerminalFactory(ABC):
+    def __init__(self, output: Console):
+        self.output = output
+
+    @abstractmethod
+    def create(self, music: FlattenedMusic) -> Terminal:
+        raise NotImplementedError
