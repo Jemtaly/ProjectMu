@@ -45,7 +45,7 @@ class DemoSettings:
         factory: Callable[[Console], Terminal],
         write: Callable[[float, str], None],
         start: float,
-    ) -> None:
+    ) -> float:
         console = BufferConsole((self.cols, self.rows))
         view = factory(console)
 
@@ -64,6 +64,7 @@ class DemoSettings:
                     elapsed += event.secs
                 total += self.audio.sample_count(tone)
         collect(total)
+        return start + total / self.audio.sr
 
     def save_cast(
         self,
@@ -98,9 +99,8 @@ class DemoSettings:
             for line in warnings.splitlines():
                 write(start, line + "\r\n")
             start += self.delay
-
-            self.transcribe(tones, factory, write, start)
-
+            stop = self.transcribe(tones, factory, write, start)
+            write(stop, self.prompt)
         return start
 
     def render(
