@@ -10,14 +10,16 @@ from typing import Callable
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from mu.audio import AudioSettings
-from mu.cli import add_audio_arguments, audio_settings
+from mu.source import TextBuffer, TextSource
+from mu.parser import parse_music
+from mu.semantic import bind_music
 from mu.converter import flatten
-from mu.parser import TextBuffer, TextSource, parse_music
+from mu.tone import Tone
+from mu.audio import AudioSettings
+from mu.terminal import BufferConsole, Console, Terminal
 from mu.piano import Piano
 from mu.score import Score
-from mu.terminal import BufferConsole, Console, Terminal
-from mu.tone import Tone
+from mu.cli import add_audio_arguments, audio_settings
 
 
 @dataclass
@@ -178,8 +180,9 @@ def main() -> None:
     text = file.read_text(encoding="utf-8")
     source = TextSource(name=name, text=text)
     music = parse_music(TextBuffer(source))
+    bound = bind_music(music)
     buffer = io.StringIO()
-    tones = flatten(music, buffer)
+    tones = flatten(bound, buffer)
     warnings = "" if args.ignore_warnings else buffer.getvalue()
 
     try:

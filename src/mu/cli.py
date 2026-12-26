@@ -1,12 +1,14 @@
 import argparse
 from pathlib import Path
 
-from .audio import FUNCS, AudioSettings
+from .source import TextBuffer, TextSource
+from .parser import parse_music
+from .semantic import bind_music
 from .converter import flatten
-from .parser import TextBuffer, TextSource, parse_music
+from .audio import FUNCS, AudioSettings
+from .terminal import STDOUT
 from .piano import Piano
 from .score import Score
-from .terminal import STDOUT
 
 
 def add_audio_arguments(parser: argparse.ArgumentParser) -> None:
@@ -45,7 +47,8 @@ def main():
     text = file.read_text(encoding="utf-8")
     source = TextSource(name=name, text=text)
     music = parse_music(TextBuffer(source))
-    tones = flatten(music)
+    bound = bind_music(music)
+    tones = flatten(bound)
 
     settings = audio_settings(args)
     if args.output is not None:

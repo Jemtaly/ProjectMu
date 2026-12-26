@@ -3,6 +3,7 @@ from fractions import Fraction
 from typing import Iterable
 
 from . import ast
+from .source import TextSource
 
 
 SOLFA: dict[ast.Solfa, int] = {
@@ -139,6 +140,12 @@ class BoundGroup:
 
 
 @dataclass
+class BoundMusic:
+    root: BoundGroup
+    source: TextSource
+
+
+@dataclass
 class DefinitionTable:
     by_path: dict[tuple[str, ...], BoundGroup] = field(default_factory=lambda: {})
     declared_paths: set[tuple[str, ...]] = field(default_factory=lambda: set())
@@ -202,7 +209,6 @@ def bind_group(
 ) -> BoundGroup:
     active = bindings.copy()
     items: list[ast.Setting | ResolvedMeasure | BoundGroup] = []
-
     for item in group.items:
         if isinstance(item, ast.Setting):
             active.set(item)
@@ -219,9 +225,9 @@ def bind_group(
             items.append(table.resolve(item.path, path))
         else:
             items.append(resolve_measure(item))
-
     return BoundGroup(bindings=bindings, items=items)
 
 
-def bind_music(music: ast.Music) -> BoundGroup:
-    return bind_group(music.root, ConfigBindings(), (), DefinitionTable())
+def bind_music(music: ast.Music) -> BoundMusic:
+    root = bind_group(music.root, ConfigBindings(), (), DefinitionTable())
+    return BoundMusic(root=root, source=music.source)

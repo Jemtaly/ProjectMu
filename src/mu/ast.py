@@ -1,6 +1,8 @@
 from dataclasses import dataclass, field
 from typing import Literal
 
+from .source import TextSource
+
 
 Solfa = Literal["1", "2", "3", "4", "5", "6", "7"]
 Alpha = Literal["C", "D", "E", "F", "G", "A", "B"]
@@ -10,6 +12,7 @@ ConfigName = Literal["key", "meter", "tempo"]
 @dataclass
 class Music:
     root: "Group"
+    source: TextSource
 
 
 @dataclass

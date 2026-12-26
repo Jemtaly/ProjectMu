@@ -7,12 +7,17 @@ from . import semantic
 from .tone import Tone
 
 
-def flatten(music: ast.Music, output: TextIO = sys.stderr) -> list[Tone]:
+def flatten(music: semantic.BoundMusic, output: TextIO = sys.stderr) -> list[Tone]:
     measure_num = 0
     tones: list[Tone] = []
 
-    def warn(message: str) -> None:
-        output.write(f"\033[1;33mWarning:\033[0m {message}\n")
+    def warn(message: str, span: ast.Span | None = None) -> None:
+        if span is not None:
+            row, col = music.source.get_row_col(span.start)
+            position = f"{music.source.name}:{row}:{col}"
+        else:
+            position = f"{music.source.name}"
+        output.write(f"\033[1;33mWarning:\033[0m {position}: {message}\n")
 
     def expand(group: semantic.BoundGroup, caller: semantic.ActiveConfig) -> None:
         nonlocal measure_num
@@ -36,12 +41,12 @@ def flatten(music: ast.Music, output: TextIO = sys.stderr) -> list[Tone]:
                     elif isinstance(timed_note.note, ast.Rest):
                         tones.append(Tone(pitch=None))
                     elif len(tones) == 0:
-                        warn("A tied note is found at the beginning of the score, which is considered as a rest")
+                        warn("A tied note is found at the beginning of the score, which is considered as a rest", timed_note.element.span)
                         tones.append(Tone(pitch=None))
                     tones[-1].extend(timed_note.duration * sec, timed_note.element)
                     ctr += timed_note.duration
                 if ctr != mtr:
                     warn(f"Measure {measure_num} has wrong time signature, expected {mtr}, got {ctr}")
 
-    expand(semantic.bind_music(music), semantic.ActiveConfig())
+    expand(music.root, semantic.ActiveConfig())
     return tones
