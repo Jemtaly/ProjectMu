@@ -31,27 +31,27 @@ ALPHA: dict[ast.Alpha, int] = {
 class ConfigBindings:
     """Configuration captured by a group definition."""
 
-    key: ast.Mode | ast.Inherit = field(default_factory=ast.Inherit)
     meter: ast.Metre | ast.Inherit = field(default_factory=ast.Inherit)
     tempo: int | ast.Inherit = field(default_factory=ast.Inherit)
+    key: ast.Mode | ast.Inherit = field(default_factory=ast.Inherit)
 
     def copy(self) -> "ConfigBindings":
-        return ConfigBindings(key=self.key, meter=self.meter, tempo=self.tempo)
+        return ConfigBindings(meter=self.meter, tempo=self.tempo, key=self.key)
 
     def set(self, setting: ast.Setting) -> None:
         match setting:
-            case ast.KeySetting(value=v):
-                self.key = v
             case ast.MeterSetting(value=v):
                 self.meter = v
             case ast.TempoSetting(value=v):
                 self.tempo = v
+            case ast.KeySetting(value=v):
+                self.key = v
 
     def resolve(self, caller: "ActiveConfig") -> "ActiveConfig":
         return ActiveConfig(
-            key=caller.resolve_key(self.key),
             meter=caller.resolve_meter(self.meter),
             tempo=caller.resolve_tempo(self.tempo),
+            key=caller.resolve_key(self.key),
         )
 
 
@@ -59,27 +59,18 @@ class ConfigBindings:
 class ActiveConfig:
     """Configuration currently active while expanding a group."""
 
-    key: ast.Mode | None = None
     meter: ast.Metre | None = None
     tempo: int | None = None
+    key: ast.Mode | None = None
 
     def set(self, setting: ast.Setting, caller: "ActiveConfig") -> None:
         match setting:
-            case ast.KeySetting(value=v):
-                self.key = caller.resolve_key(v)
             case ast.MeterSetting(value=v):
                 self.meter = caller.resolve_meter(v)
             case ast.TempoSetting(value=v):
                 self.tempo = caller.resolve_tempo(v)
-
-    def require_mod(self) -> int:
-        if self.key is None:
-            raise ValueError("Configuration 'key' is not available at measure")
-        sao = self.key.sao
-        srn = SOLFA[sao.solfa] + (sao.accid if sao.accid is not None else 0) + sao.octav * 12
-        aao = self.key.aao
-        arn = ALPHA[aao.alpha] + (aao.accid if aao.accid is not None else 0) + aao.octav * 12
-        return arn - srn
+            case ast.KeySetting(value=v):
+                self.key = caller.resolve_key(v)
 
     def require_mtr(self) -> Fraction:
         if self.meter is None:
@@ -91,10 +82,14 @@ class ActiveConfig:
             raise ValueError("Configuration 'tempo' is not available at measure")
         return float(self.tempo)
 
-    def resolve_key(self, value: ast.Mode | ast.Inherit) -> ast.Mode | None:
-        if isinstance(value, ast.Inherit):
-            return self.key
-        return value
+    def require_mod(self) -> int:
+        if self.key is None:
+            raise ValueError("Configuration 'key' is not available at measure")
+        sao = self.key.sao
+        srn = SOLFA[sao.solfa] + (sao.accid if sao.accid is not None else 0) + sao.octav * 12
+        aao = self.key.aao
+        arn = ALPHA[aao.alpha] + (aao.accid if aao.accid is not None else 0) + aao.octav * 12
+        return arn - srn
 
     def resolve_meter(self, value: ast.Metre | ast.Inherit) -> ast.Metre | None:
         if isinstance(value, ast.Inherit):
@@ -104,6 +99,11 @@ class ActiveConfig:
     def resolve_tempo(self, value: int | ast.Inherit) -> int | None:
         if isinstance(value, ast.Inherit):
             return self.tempo
+        return value
+
+    def resolve_key(self, value: ast.Mode | ast.Inherit) -> ast.Mode | None:
+        if isinstance(value, ast.Inherit):
+            return self.key
         return value
 
 

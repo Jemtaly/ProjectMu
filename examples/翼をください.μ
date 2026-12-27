@@ -2,9 +2,9 @@
 // Composer: 村井邦彦
 // Transcriber: Jemtaly
 
-key 1=C
 meter 4/4
 tempo 72
+key 1=C
 
 define intro begin
   3' <5_1'3'_> <4'3'> <2'3'> | 2' 1' 0 0 | 4' <6_1'4'_> <5'4'> <3'2'> | 1' - 7 - |

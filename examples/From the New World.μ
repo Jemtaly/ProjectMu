@@ -2,9 +2,9 @@
 // Composer: Antonín Dvořák
 // Transcriber: Jemtaly
 
-key 1=Db
 meter 4/4
 tempo 104
+key 1=Db
 
 define opening_phrase begin
   3. 5_ 5 - | 3. 2_ 1 - |

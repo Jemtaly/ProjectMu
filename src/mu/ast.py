@@ -6,7 +6,6 @@ from .source import TextSource
 
 Solfa = Literal["1", "2", "3", "4", "5", "6", "7"]
 Alpha = Literal["C", "D", "E", "F", "G", "A", "B"]
-ConfigName = Literal["key", "meter", "tempo"]
 
 
 @dataclass
@@ -27,11 +26,6 @@ class Group:
 
 
 @dataclass
-class KeySetting:
-    value: "Mode | Inherit"
-
-
-@dataclass
 class MeterSetting:
     value: "Metre | Inherit"
 
@@ -41,7 +35,12 @@ class TempoSetting:
     value: "int | Inherit"
 
 
-Setting = KeySetting | MeterSetting | TempoSetting
+@dataclass
+class KeySetting:
+    value: "Mode | Inherit"
+
+
+Setting = MeterSetting | TempoSetting | KeySetting
 
 
 @dataclass

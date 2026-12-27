@@ -2,9 +2,9 @@
 // Composer: 西木康智
 // Transcriber: Jemtaly
 
-key 1=F
 meter 3/4
 tempo 145
+key 1=F
 
 define first_theme begin
   0. 3_ <67> |

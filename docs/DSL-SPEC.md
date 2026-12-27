@@ -148,9 +148,9 @@ config-statement ::= "key"   (key-value | "inherit")
 配置名与配置值之间不使用 `=`。例如：
 
 ```mu
-key 1=G
 meter 4/4
 tempo 137
+key 1=G
 ```
 
 配置值的语法为：
@@ -171,7 +171,7 @@ nonzero      ::= "1".."9"
 
 上述元语法中，`*` 表示重复零次或多次，`?` 表示可选一次。
 
-`key-value` 的左右两侧分别遵循以下规则：升号或降号可以重复出现，但不得混用；还原号最多出现一次。八度标记可以重复出现，但不得混用撇号和逗号。例如 `1=F#`、`6=Cb`、`1=F##` 和 `1=C'` 都是合法形式。`key`、`meter` 和 `tempo` 只能使用与各自语句对应的值类型。
+`key-value` 的左右两侧分别遵循以下规则：升号或降号可以重复出现，但不得混用；还原号最多出现一次。八度标记可以重复出现，但不得混用撇号和逗号。例如 `1=F#`、`6=Cb`、`1=F##` 和 `1=C'` 都是合法形式。`meter`、`tempo` 和 `key` 只能使用与各自语句对应的值类型。
 
 ### 4.3 define 定义
 
@@ -252,7 +252,7 @@ measure ::= element+ "|"
 例如，在 `A.B` 中写 `use C.D`，依次查找 `A.B.C.D`、`A.C.D`、`C.D`。仅找到 `A.B.C` 不会阻止继续查找。引用在定义时绑定，不随调用位置改变。
 
 ```mu
-key 1=C meter 4/4 tempo 120
+meter 4/4 tempo 120 key 1=C
 define motif begin 1 2 3 - | end
 define verse begin
   use motif
@@ -297,7 +297,7 @@ end
 
 ### 6.1 顺序生效
 
-根 group 开始时，`key`、`meter` 和 `tempo` 的绑定均为 `inherit`。三个配置项相互独立。配置语句只修改同名项，从出现位置起影响当前 group 中后续的小节、定义和调用：
+根 group 开始时，`meter`、`tempo` 和 `key` 的绑定均为 `inherit`。三个配置项相互独立。配置语句只修改同名项，从出现位置起影响当前 group 中后续的小节、定义和调用：
 
 ```mu
 meter 3/4
@@ -339,9 +339,9 @@ use melody
 当某项已有具体值时，可以用 `inherit` 恢复从直接调用者取值。直接调用者是执行本次 `use` 的 group，不一定是包含该定义的 group。
 
 ```mu
-key 1=C
 meter 3/4
 tempo 120
+key 1=C
 
 define phrase begin
   1 2 3 |
@@ -376,7 +376,7 @@ CallerValue(name)    从调用者环境取得 name
 
 根 group 没有调用者，其初始有效配置为空。若直接调用者的某项没有有效值，继承该项的结果也没有有效值，不再向上查找。此时仍可在后续语句中设置该项。
 
-配置完整性以输出小节为检查单位。展开到小节时，`key`、`meter` 和 `tempo` 必须都有有效值，否则必须在生成音频前报错，不得使用任意默认值或输出部分音频。
+配置完整性以输出小节为检查单位。展开到小节时，`meter`、`tempo` 和 `key` 必须都有有效值，否则必须在生成音频前报错，不得使用任意默认值或输出部分音频。
 
 ## 7. group 展开
 
@@ -552,7 +552,7 @@ ratio        ::= "[" positive (":" positive)? "]"
 4. `use` 按 §5.2 逐级查找到根 group，仍未找到与整条路径匹配且在引用前已完成定义的 group；
 5. 结构语句出现在未结束的小节中；
 6. 配置值格式错误；
-7. 输出小节缺少 `key`、`meter` 或 `tempo`；
+7. 输出小节缺少 `meter`、`tempo` 或 `key`；
 8. 延音符没有可延长的前驱音符或休止符。
 
 错误消息应包含源文件名称、行号和列号；引用错误还应包含完整的 group 路径。
@@ -560,9 +560,9 @@ ratio        ::= "[" positive (":" positive)? "]"
 ## 10. 完整示例
 
 ```mu
-key 1=G
 meter 4/4
 tempo 137
+key 1=G
 
 define verse begin
   1 2 3 4 |
@@ -570,9 +570,9 @@ define verse begin
 end
 
 define chorus begin
-  key inherit
   meter inherit
   tempo inherit
+  key inherit
 
   <56> <32> 3 <23> |
   <56> <32> 3 <23> |

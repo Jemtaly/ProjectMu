@@ -2,9 +2,9 @@
 // Composer: 八木沼悟志
 // Transcriber: Jemtaly
 
-key 1=B
 meter 4/4
 tempo 135
+key 1=B
 
 define intro begin
   <06,> <6,5,_6,_> <06,> <5,5,_6,_> | <06,> <6,5,_6,_> <06,> <5,5,_6,_> |

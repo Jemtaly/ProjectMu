@@ -32,15 +32,15 @@ def parse_group(buff: TextBuffer) -> ast.Group:
             child = parse_group(buff)
             parse_kw(buff, "end")
             items.append(ast.Scope(group=child))
-        elif try_parse_kw(buff, "key"):
-            parse_ws(buff)
-            items.append(ast.KeySetting(value=parse_mod(buff)))
         elif try_parse_kw(buff, "meter"):
             parse_ws(buff)
             items.append(ast.MeterSetting(value=parse_mtr(buff)))
         elif try_parse_kw(buff, "tempo"):
             parse_ws(buff)
             items.append(ast.TempoSetting(value=parse_bmp(buff)))
+        elif try_parse_kw(buff, "key"):
+            parse_ws(buff)
+            items.append(ast.KeySetting(value=parse_mod(buff)))
         elif try_parse_kw(buff, "use"):
             parse_ws(buff)
             start = buff.tell()

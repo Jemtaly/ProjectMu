@@ -26,10 +26,10 @@ def flatten(music: semantic.ResolvedMusic, output: TextIO = sys.stderr) -> Flatt
                 case semantic.ResolvedUse(group=inner, origin=origin):
                     expand(inner, config, (*trace, origin) if origin is not None else trace)
                 case semantic.ResolvedMeasure(notes=notes, origin=origin):
-                    mod = config.require_mod()
-                    sec = config.require_sec()
-                    mtr = config.require_mtr()
                     ctr = Fraction(0)
+                    mtr = config.require_mtr()
+                    sec = config.require_sec()
+                    mod = config.require_mod()
                     for timed_note in notes:
                         if isinstance(timed_note.note, semantic.ResolvedSAO):
                             tones.append(Tone(pitch=mod + timed_note.note.relative))

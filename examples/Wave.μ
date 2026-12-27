@@ -2,9 +2,9 @@
 // Composer: niki
 // Transcriber: Jemtaly
 
-key 1=G
 meter 4/4
 tempo 130
+key 1=G
 
 define verse begin
   0 0 0 <03,_5,_> | <6,5,_6,_> <-_5,_3> <<5,6,06,>> <0_6,_5,> |
