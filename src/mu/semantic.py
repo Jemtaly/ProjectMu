@@ -72,21 +72,24 @@ class ActiveConfig:
             case ast.TempoSetting(value=v):
                 self.tempo = caller.resolve_tempo(v)
 
-    def require_complete(self) -> "ResolvedConfig":
+    def require_mod(self) -> int:
         if self.key is None:
             raise ValueError("Configuration 'key' is not available at measure")
-        if self.meter is None:
-            raise ValueError("Configuration 'meter' is not available at measure")
-        if self.tempo is None:
-            raise ValueError("Configuration 'tempo' is not available at measure")
         sao = self.key.sao
         srn = SOLFA[sao.solfa] + (sao.accid if sao.accid is not None else 0) + sao.octav * 12
         aao = self.key.aao
         arn = ALPHA[aao.alpha] + (aao.accid if aao.accid is not None else 0) + aao.octav * 12
-        mod = arn - srn
-        sec = float(60 / (Fraction(1, 4) * self.tempo))
-        mtr = Fraction(self.meter.n, self.meter.d)
-        return ResolvedConfig(mod=mod, sec=sec, mtr=mtr)
+        return arn - srn
+
+    def require_mtr(self) -> Fraction:
+        if self.meter is None:
+            raise ValueError("Configuration 'meter' is not available at measure")
+        return Fraction(self.meter.n, self.meter.d)
+
+    def require_sec(self) -> float:
+        if self.tempo is None:
+            raise ValueError("Configuration 'tempo' is not available at measure")
+        return float(self.tempo)
 
     def resolve_key(self, value: ast.Mode | ast.Inherit) -> ast.Mode | None:
         if isinstance(value, ast.Inherit):
@@ -102,15 +105,6 @@ class ActiveConfig:
         if isinstance(value, ast.Inherit):
             return self.tempo
         return value
-
-
-@dataclass(frozen=True)
-class ResolvedConfig:
-    """The complete configuration required to convert one measure."""
-
-    mod: int
-    sec: float
-    mtr: Fraction
 
 
 @dataclass
