@@ -84,7 +84,7 @@ class ActiveConfig:
         aao = self.key.aao
         arn = ALPHA[aao.alpha] + (aao.accid if aao.accid is not None else 0) + aao.octav * 12
         mod = arn - srn
-        sec = 60 * self.meter.d / self.tempo
+        sec = float(60 / (Fraction(1, 4) * self.tempo))
         mtr = Fraction(self.meter.n, self.meter.d)
         return ResolvedConfig(mod=mod, sec=sec, mtr=mtr)
 
