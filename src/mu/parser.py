@@ -10,7 +10,7 @@ from .source import ParserError, TextBuffer
 def parse_music(buff: TextBuffer) -> ast.Music:
     root = parse_group(buff)
     parse_eof(buff)
-    return ast.Music(root=root, source=buff.source)
+    return ast.Music(root=root)
 
 
 def parse_group(buff: TextBuffer) -> ast.Group:
@@ -49,7 +49,7 @@ def parse_group(buff: TextBuffer) -> ast.Group:
             start = buff.tell()
             path = tuple(parse_path(buff))
             stop = buff.tell()
-            items.append(ast.Use(path=path, span=ast.Span(start=start, stop=stop)))
+            items.append(ast.Use(path=path, span=buff.source.span(start=start, stop=stop)))
         else:
             told = buff.tell()
             try:
@@ -88,7 +88,7 @@ def parse_measure(buff: TextBuffer) -> ast.Measure:
     start = buff.tell()
     parse_kw(buff, "|")
     stop = buff.tell()
-    return ast.Measure(elements=elements, span=ast.Span(start=start, stop=stop))
+    return ast.Measure(elements=elements, span=buff.source.span(start=start, stop=stop))
 
 
 def parse_element(buff: TextBuffer) -> ast.Element:
@@ -120,7 +120,7 @@ def parse_timed_note(buff: TextBuffer) -> ast.TimedNote:
     note = parse_note(buff)
     time = parse_time(buff)
     stop = buff.tell()
-    return ast.TimedNote(note=note, time=time, span=ast.Span(start=start, stop=stop))
+    return ast.TimedNote(note=note, time=time, span=buff.source.span(start=start, stop=stop))
 
 
 def parse_braced(buff: TextBuffer) -> ast.Braced:

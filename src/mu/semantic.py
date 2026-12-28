@@ -3,7 +3,6 @@ from fractions import Fraction
 from typing import Iterable
 
 from . import ast
-from .source import TextSource
 
 
 SOLFA: dict[ast.Solfa, int] = {
@@ -143,7 +142,6 @@ class ResolvedGroup:
 @dataclass
 class ResolvedMusic:
     root: ResolvedGroup
-    source: TextSource
 
 
 @dataclass
@@ -233,4 +231,4 @@ def resolve_group(
 
 def resolve_music(music: ast.Music) -> ResolvedMusic:
     root = resolve_group(music.root, ConfigBindings(), (), DefinitionTable())
-    return ResolvedMusic(root=root, source=music.source)
+    return ResolvedMusic(root=root)

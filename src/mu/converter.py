@@ -13,13 +13,13 @@ def flatten_music(music: semantic.ResolvedMusic, output: TextIO = sys.stderr) ->
     def expand(group: semantic.ResolvedGroup, caller: semantic.ActiveConfig, trace: tuple[ast.Use, ...]) -> None:
         config = group.bindings.resolve(caller)
 
-        def warn(message: str, span: ast.Span) -> None:
+        def warn(message: str, span: ast.TextSpan) -> None:
             output.write(f"\033[1;33mWarning:\033[0m {message}\n")
-            row, col = music.source.get_row_col(span.start)
-            output.write(f"         at {music.source.name}:{row}:{col}\n")
+            row, col = span.start_row_col()
+            output.write(f"         at {span.source.name}:{row}:{col}\n")
             for use in trace[::-1]:
-                row, col = music.source.get_row_col(use.span.start)
-                output.write(f"         in use at {music.source.name}:{row}:{col}\n")
+                row, col = use.span.start_row_col()
+                output.write(f"         in use at {use.span.source.name}:{row}:{col}\n")
 
         for item in group.items:
             match item:
@@ -46,4 +46,4 @@ def flatten_music(music: semantic.ResolvedMusic, output: TextIO = sys.stderr) ->
                     config.set(item, caller)
 
     expand(music.root, semantic.ActiveConfig(), ())
-    return FlattenedMusic(tones=tones, source=music.source)
+    return FlattenedMusic(tones=tones)

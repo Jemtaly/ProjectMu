@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from typing import Literal
 
-from .source import TextSource
+from .source import TextSpan
 
 
 Solfa = Literal["1", "2", "3", "4", "5", "6", "7"]
@@ -9,15 +9,8 @@ Alpha = Literal["C", "D", "E", "F", "G", "A", "B"]
 
 
 @dataclass
-class Span:
-    start: int
-    stop: int
-
-
-@dataclass
 class Music:
     root: "Group"
-    source: TextSource
 
 
 @dataclass
@@ -57,20 +50,20 @@ class Scope:
 @dataclass
 class Use:
     path: "tuple[str, ...]"
-    span: "Span" = field(compare=False)
+    span: "TextSpan" = field(compare=False)
 
 
 @dataclass
 class Measure:
     elements: "list[Element]"
-    span: "Span" = field(compare=False)
+    span: "TextSpan" = field(compare=False)
 
 
 @dataclass
 class TimedNote:
     note: "Note"
     time: "Time"
-    span: "Span" = field(compare=False)
+    span: "TextSpan" = field(compare=False)
 
 
 @dataclass

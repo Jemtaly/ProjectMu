@@ -11,6 +11,22 @@ class TextSource:
         col = idx - (self.text.rfind("\n", 0, idx) + 1) + 1
         return row, col
 
+    def span(self, start: int, stop: int) -> "TextSpan":
+        return TextSpan(source=self, start=start, stop=stop)
+
+
+@dataclass
+class TextSpan:
+    source: TextSource
+    start: int
+    stop: int
+
+    def start_row_col(self) -> tuple[int, int]:
+        return self.source.get_row_col(self.start)
+
+    def stop_row_col(self) -> tuple[int, int]:
+        return self.source.get_row_col(self.stop)
+
 
 @dataclass
 class ParserError(Exception):

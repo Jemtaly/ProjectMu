@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Iterable
 
+from .source import TextSource
 from .terminal import Console, Event, Terminal, TerminalFactory
 from .tone import FlattenedMusic, Tone, TonePart
 
@@ -16,9 +17,9 @@ class Row:
 
 
 class Score(Terminal):
-    def __init__(self, output: Console, music: FlattenedMusic):
+    def __init__(self, output: Console):
         super().__init__(output)
-        self.text = music.source.text
+        self.source = TextSource("", "")
         self.size = (0, 0)
         self.rows: list[Row] = []
         self.screen: list[str] = []
@@ -32,7 +33,7 @@ class Score(Terminal):
         lineno = 1
         self.rows = [Row(0, lineno)]
         col = 0
-        for i, ch in enumerate(self.text):
+        for i, ch in enumerate(self.source.text):
             if ch == "\n":
                 lineno += 1
                 self.rows.append(Row(i + 1, lineno))
@@ -55,17 +56,20 @@ class Score(Terminal):
 
     def show(self, part: TonePart) -> None:
         size = self.output.size
+        source = part.origin.span.source
         width, height = size
-        if size != self.size:
+        if self.size != size or self.source is not source:
             self.size = size
+            self.source = source
             self.layout(width - 6)
             self.output.write("\033[2J")
             self.screen = [""] * height
 
         row = bisect_right(self.rows, part.origin.span.start, key=lambda r: r.offset) - 1
         top = max(min(row - height // 2, len(self.rows) - height), 0)
-        highlights = sorted([part.origin.span, *(use.span for use in part.trace)], key=lambda selected: selected.start)
-        for i, r in enumerate(self.rows[top:top + height]):
+        highlights = [part.origin.span, *(use.span for use in part.trace if use.span.source is source)]
+        highlights = sorted(highlights, key=lambda span: span.start)
+        for i, r in enumerate(self.rows[top : top + height]):
             line = ""
             cursor = 0
             for selected in highlights:
@@ -91,4 +95,4 @@ class Score(Terminal):
 
 class ScoreFactory(TerminalFactory):
     def create(self, music: FlattenedMusic) -> Terminal:
-        return Score(self.output, music)
+        return Score(self.output)

@@ -1,7 +1,6 @@
 from dataclasses import dataclass, field
 
 from . import ast
-from .source import TextSource
 
 
 @dataclass(frozen=True)
@@ -27,4 +26,3 @@ class Tone:
 @dataclass
 class FlattenedMusic:
     tones: list[Tone]
-    source: TextSource
