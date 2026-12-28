@@ -34,13 +34,13 @@ def parse_group(buff: TextBuffer) -> ast.Group:
             items.append(ast.Scope(group=child))
         elif try_parse_kw(buff, "meter"):
             parse_ws(buff)
-            items.append(ast.MeterSetting(value=parse_mtr(buff)))
+            items.append(ast.MeterSetting(value=parse_meter(buff)))
         elif try_parse_kw(buff, "tempo"):
             parse_ws(buff)
-            items.append(ast.TempoSetting(value=parse_bmp(buff)))
+            items.append(ast.TempoSetting(value=parse_tempo(buff)))
         elif try_parse_kw(buff, "key"):
             parse_ws(buff)
-            items.append(ast.KeySetting(value=parse_mod(buff)))
+            items.append(ast.KeySetting(value=parse_key(buff)))
         elif try_parse_kw(buff, "use"):
             parse_ws(buff)
             start = buff.tell()
@@ -196,13 +196,6 @@ def parse_note(buff: TextBuffer) -> ast.Note:
     raise buff.create_error()
 
 
-def parse_sao(buff: TextBuffer) -> ast.SAO:
-    accid = parse_accid(buff, prefix=True)
-    solfa = parse_solfa(buff)
-    octav = parse_octav(buff)
-    return ast.SAO(solfa=solfa, accid=accid, octav=octav)
-
-
 def parse_rest(buff: TextBuffer) -> ast.Rest:
     parse_kw(buff, "0")
     return ast.Rest()
@@ -213,6 +206,13 @@ def parse_tied(buff: TextBuffer) -> ast.Tied:
     return ast.Tied()
 
 
+def parse_sao(buff: TextBuffer) -> ast.SAO:
+    accid = parse_accid(buff, prefix=True)
+    solfa = parse_solfa(buff)
+    octav = parse_octav(buff)
+    return ast.SAO(solfa=solfa, accid=accid, octav=octav)
+
+
 def parse_aao(buff: TextBuffer) -> ast.AAO:
     alpha = parse_alpha(buff)
     accid = parse_accid(buff)
@@ -220,18 +220,7 @@ def parse_aao(buff: TextBuffer) -> ast.AAO:
     return ast.AAO(alpha=alpha, accid=accid, octav=octav)
 
 
-def parse_mod(buff: TextBuffer) -> ast.Mode | ast.Inherit:
-    if try_parse_kw(buff, "inherit"):
-        return ast.Inherit()
-    sao = parse_sao(buff)
-    parse_ws(buff)
-    parse_kw(buff, "=")
-    parse_ws(buff)
-    aao = parse_aao(buff)
-    return ast.Mode(sao=sao, aao=aao)
-
-
-def parse_mtr(buff: TextBuffer) -> ast.Metre | ast.Inherit:
+def parse_meter(buff: TextBuffer) -> ast.Metre | ast.Inherit:
     if try_parse_kw(buff, "inherit"):
         return ast.Inherit()
     n = parse_positive(buff)
@@ -242,10 +231,22 @@ def parse_mtr(buff: TextBuffer) -> ast.Metre | ast.Inherit:
     return ast.Metre(n=n, d=d)
 
 
-def parse_bmp(buff: TextBuffer) -> int | ast.Inherit:
+def parse_tempo(buff: TextBuffer) -> ast.Tempo | ast.Inherit:
     if try_parse_kw(buff, "inherit"):
         return ast.Inherit()
-    return parse_positive(buff)
+    bpm = parse_positive(buff)
+    return ast.Tempo(bpm=bpm)
+
+
+def parse_key(buff: TextBuffer) -> ast.Key | ast.Inherit:
+    if try_parse_kw(buff, "inherit"):
+        return ast.Inherit()
+    sao = parse_sao(buff)
+    parse_ws(buff)
+    parse_kw(buff, "=")
+    parse_ws(buff)
+    aao = parse_aao(buff)
+    return ast.Key(sao=sao, aao=aao)
 
 
 def parse_accid(buff: TextBuffer, *, prefix: bool = False) -> int | None:

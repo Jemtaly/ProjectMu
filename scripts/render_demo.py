@@ -12,8 +12,8 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from mu.source import TextBuffer, TextSource
 from mu.parser import parse_music
-from mu.semantic import bind_music
-from mu.converter import flatten
+from mu.semantic import resolve_music
+from mu.converter import flatten_music
 from mu.tone import FlattenedMusic
 from mu.audio import AudioSettings
 from mu.terminal import BufferConsole, Console, TerminalFactory
@@ -182,10 +182,10 @@ def main() -> None:
     name = file.name
     text = file.read_text(encoding="utf-8")
     source = TextSource(name=name, text=text)
-    music = parse_music(TextBuffer(source))
-    bound = bind_music(music)
+    parsed_music = parse_music(TextBuffer(source))
+    resolved_music = resolve_music(parsed_music)
     buffer = io.StringIO()
-    tones = flatten(bound, buffer)
+    flattened_music = flatten_music(resolved_music, buffer)
     warnings = "" if args.ignore_warnings else buffer.getvalue()
 
     try:
@@ -225,7 +225,7 @@ def main() -> None:
     gif = work / "demo.gif"
     video = work / "demo.mp4"
     factory = PianoFactory if args.view == "piano" else ScoreFactory
-    settings.render(tones, factory, command, wave, cast, gif, video, warnings)
+    settings.render(flattened_music, factory, command, wave, cast, gif, video, warnings)
 
 
 if __name__ == "__main__":

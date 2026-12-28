@@ -32,12 +32,12 @@ class MeterSetting:
 
 @dataclass
 class TempoSetting:
-    value: "int | Inherit"
+    value: "Tempo | Inherit"
 
 
 @dataclass
 class KeySetting:
-    value: "Mode | Inherit"
+    value: "Key | Inherit"
 
 
 Setting = MeterSetting | TempoSetting | KeySetting
@@ -129,15 +129,20 @@ class AAO:
 
 
 @dataclass
-class Mode:
-    sao: SAO
-    aao: AAO
-
-
-@dataclass
 class Metre:
     n: int
     d: int
+
+
+@dataclass
+class Tempo:
+    bpm: int
+
+
+@dataclass
+class Key:
+    sao: SAO
+    aao: AAO
 
 
 @dataclass

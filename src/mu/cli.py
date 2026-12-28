@@ -3,8 +3,8 @@ from pathlib import Path
 
 from .source import TextBuffer, TextSource
 from .parser import parse_music
-from .semantic import bind_music
-from .converter import flatten
+from .semantic import resolve_music
+from .converter import flatten_music
 from .audio import FUNCS, AudioSettings
 from .terminal import STDOUT
 from .piano import PianoFactory
@@ -46,17 +46,17 @@ def main():
     name = file.name
     text = file.read_text(encoding="utf-8")
     source = TextSource(name=name, text=text)
-    music = parse_music(TextBuffer(source))
-    bound = bind_music(music)
-    tones = flatten(bound)
+    parsed_music = parse_music(TextBuffer(source))
+    resolved_music = resolve_music(parsed_music)
+    flattened_music = flatten_music(resolved_music)
 
     settings = audio_settings(args)
     if args.output is not None:
-        settings.save(tones, args.output)
+        settings.save(flattened_music, args.output)
     elif args.view == "score":
-        settings.play(tones, ScoreFactory(STDOUT))
+        settings.play(flattened_music, ScoreFactory(STDOUT))
     elif args.view == "piano":
-        settings.play(tones, PianoFactory(STDOUT))
+        settings.play(flattened_music, PianoFactory(STDOUT))
 
 if __name__ == "__main__":
     main()

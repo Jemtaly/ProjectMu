@@ -32,8 +32,8 @@ class ConfigBindings:
     """Configuration captured by a group definition."""
 
     meter: ast.Metre | ast.Inherit = field(default_factory=ast.Inherit)
-    tempo: int | ast.Inherit = field(default_factory=ast.Inherit)
-    key: ast.Mode | ast.Inherit = field(default_factory=ast.Inherit)
+    tempo: ast.Tempo | ast.Inherit = field(default_factory=ast.Inherit)
+    key: ast.Key | ast.Inherit = field(default_factory=ast.Inherit)
 
     def copy(self) -> "ConfigBindings":
         return ConfigBindings(meter=self.meter, tempo=self.tempo, key=self.key)
@@ -60,8 +60,8 @@ class ActiveConfig:
     """Configuration currently active while expanding a group."""
 
     meter: ast.Metre | None = None
-    tempo: int | None = None
-    key: ast.Mode | None = None
+    tempo: ast.Tempo | None = None
+    key: ast.Key | None = None
 
     def set(self, setting: ast.Setting, caller: "ActiveConfig") -> None:
         match setting:
@@ -80,7 +80,7 @@ class ActiveConfig:
     def require_sec(self) -> float:
         if self.tempo is None:
             raise ValueError("Configuration 'tempo' is not available at measure")
-        return float(60 / (Fraction(1, 4) * self.tempo))
+        return float(60 / (Fraction(1, 4) * self.tempo.bpm))
 
     def require_mod(self) -> int:
         if self.key is None:
@@ -96,12 +96,12 @@ class ActiveConfig:
             return self.meter
         return value
 
-    def resolve_tempo(self, value: int | ast.Inherit) -> int | None:
+    def resolve_tempo(self, value: ast.Tempo | ast.Inherit) -> ast.Tempo | None:
         if isinstance(value, ast.Inherit):
             return self.tempo
         return value
 
-    def resolve_key(self, value: ast.Mode | ast.Inherit) -> ast.Mode | None:
+    def resolve_key(self, value: ast.Key | ast.Inherit) -> ast.Key | None:
         if isinstance(value, ast.Inherit):
             return self.key
         return value
@@ -203,7 +203,7 @@ def resolve_measure(measure: ast.Measure) -> ResolvedMeasure:
     return ResolvedMeasure(notes=notes, origin=measure)
 
 
-def bind_group(
+def resolve_group(
     group: ast.Group,
     bindings: ConfigBindings,
     path: tuple[str, ...],
@@ -218,10 +218,10 @@ def bind_group(
         elif isinstance(item, ast.GroupDef):
             child_path = (*path, item.name)
             table.reserve(child_path)
-            child = bind_group(item.group, active.copy(), child_path, table)
+            child = resolve_group(item.group, active.copy(), child_path, table)
             table.add(child_path, child)
         elif isinstance(item, ast.Scope):
-            child = bind_group(item.group, active.copy(), path, table)
+            child = resolve_group(item.group, active.copy(), path, table)
             items.append(ResolvedUse(group=child))
         elif isinstance(item, ast.Use):
             items.append(ResolvedUse(group=table.resolve(item.path, path), origin=item))
@@ -230,6 +230,6 @@ def bind_group(
     return ResolvedGroup(bindings=bindings, items=items)
 
 
-def bind_music(music: ast.Music) -> ResolvedMusic:
-    root = bind_group(music.root, ConfigBindings(), (), DefinitionTable())
+def resolve_music(music: ast.Music) -> ResolvedMusic:
+    root = resolve_group(music.root, ConfigBindings(), (), DefinitionTable())
     return ResolvedMusic(root=root, source=music.source)

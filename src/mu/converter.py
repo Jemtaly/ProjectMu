@@ -7,7 +7,7 @@ from . import semantic
 from .tone import FlattenedMusic, Tone, TonePart
 
 
-def flatten(music: semantic.ResolvedMusic, output: TextIO = sys.stderr) -> FlattenedMusic:
+def flatten_music(music: semantic.ResolvedMusic, output: TextIO = sys.stderr) -> FlattenedMusic:
     tones: list[Tone] = []
 
     def expand(group: semantic.ResolvedGroup, caller: semantic.ActiveConfig, trace: tuple[ast.Use, ...]) -> None:
