@@ -80,7 +80,7 @@ class ActiveConfig:
     def require_sec(self) -> float:
         if self.tempo is None:
             raise ValueError("Configuration 'tempo' is not available at measure")
-        return float(self.tempo)
+        return float(60 / (Fraction(1, 4) * self.tempo))
 
     def require_mod(self) -> int:
         if self.key is None:
@@ -199,7 +199,8 @@ def resolve_measure(measure: ast.Measure) -> ResolvedMeasure:
                 for inner in inners:
                     yield from visit(inner, base)
 
-    return ResolvedMeasure(notes=[note for element in measure.elements for note in visit(element)], origin=measure)
+    notes = [note for element in measure.elements for note in visit(element)]
+    return ResolvedMeasure(notes=notes, origin=measure)
 
 
 def bind_group(
