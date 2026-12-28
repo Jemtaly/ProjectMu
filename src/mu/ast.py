@@ -27,17 +27,17 @@ class Group:
 
 @dataclass
 class MeterSetting:
-    value: "Metre | Inherit"
+    meter: "Metre | Inherit"
 
 
 @dataclass
 class TempoSetting:
-    value: "Tempo | Inherit"
+    tempo: "Tempo | Inherit"
 
 
 @dataclass
 class KeySetting:
-    value: "Key | Inherit"
+    key: "Key | Inherit"
 
 
 Setting = MeterSetting | TempoSetting | KeySetting
@@ -75,18 +75,18 @@ class TimedNote:
 
 @dataclass
 class Braced:
-    inners: "list[Element]"
+    elements: "list[Element]"
 
 
 @dataclass
 class Angled:
-    inners: "list[Element]"
+    elements: "list[Element]"
 
 
 @dataclass
 class Rated:
     ratio: "Ratio"
-    inner: "Element"
+    element: "Element"
 
 
 @dataclass

@@ -34,13 +34,16 @@ def parse_group(buff: TextBuffer) -> ast.Group:
             items.append(ast.Scope(group=child))
         elif try_parse_kw(buff, "meter"):
             parse_ws(buff)
-            items.append(ast.MeterSetting(value=parse_meter(buff)))
+            meter = parse_meter(buff)
+            items.append(ast.MeterSetting(meter=meter))
         elif try_parse_kw(buff, "tempo"):
             parse_ws(buff)
-            items.append(ast.TempoSetting(value=parse_tempo(buff)))
+            tempo = parse_tempo(buff)
+            items.append(ast.TempoSetting(tempo=tempo))
         elif try_parse_kw(buff, "key"):
             parse_ws(buff)
-            items.append(ast.KeySetting(value=parse_key(buff)))
+            key = parse_key(buff)
+            items.append(ast.KeySetting(key=key))
         elif try_parse_kw(buff, "use"):
             parse_ws(buff)
             start = buff.tell()
@@ -122,7 +125,7 @@ def parse_timed_note(buff: TextBuffer) -> ast.TimedNote:
 
 def parse_braced(buff: TextBuffer) -> ast.Braced:
     parse_kw(buff, "{")
-    elements = list[ast.Element]()
+    elements: list[ast.Element] = []
     while True:
         told = buff.tell()
         try:
@@ -133,12 +136,12 @@ def parse_braced(buff: TextBuffer) -> ast.Braced:
             break
     parse_ws(buff)
     parse_kw(buff, "}")
-    return ast.Braced(inners=elements)
+    return ast.Braced(elements=elements)
 
 
 def parse_angled(buff: TextBuffer) -> ast.Angled:
     parse_kw(buff, "<")
-    elements = list[ast.Element]()
+    elements: list[ast.Element] = []
     while True:
         told = buff.tell()
         try:
@@ -149,17 +152,17 @@ def parse_angled(buff: TextBuffer) -> ast.Angled:
             break
     parse_ws(buff)
     parse_kw(buff, ">")
-    return ast.Angled(inners=elements)
+    return ast.Angled(elements=elements)
 
 
 def parse_rated(buff: TextBuffer) -> ast.Rated:
-    rat = parse_rat(buff)
+    ratio = parse_ratio(buff)
     parse_ws(buff)
-    inner = parse_element(buff)
-    return ast.Rated(ratio=rat, inner=inner)
+    element = parse_element(buff)
+    return ast.Rated(ratio=ratio, element=element)
 
 
-def parse_rat(buff: TextBuffer) -> ast.Ratio:
+def parse_ratio(buff: TextBuffer) -> ast.Ratio:
     parse_kw(buff, "[")
     parse_ws(buff)
     n = parse_positive(buff)

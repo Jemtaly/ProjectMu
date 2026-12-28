@@ -40,12 +40,12 @@ class ConfigBindings:
 
     def set(self, setting: ast.Setting) -> None:
         match setting:
-            case ast.MeterSetting(value=v):
-                self.meter = v
-            case ast.TempoSetting(value=v):
-                self.tempo = v
-            case ast.KeySetting(value=v):
-                self.key = v
+            case ast.MeterSetting(meter=meter):
+                self.meter = meter
+            case ast.TempoSetting(tempo=tempo):
+                self.tempo = tempo
+            case ast.KeySetting(key=key):
+                self.key = key
 
     def resolve(self, caller: "ActiveConfig") -> "ActiveConfig":
         return ActiveConfig(
@@ -65,19 +65,19 @@ class ActiveConfig:
 
     def set(self, setting: ast.Setting, caller: "ActiveConfig") -> None:
         match setting:
-            case ast.MeterSetting(value=v):
-                self.meter = caller.resolve_meter(v)
-            case ast.TempoSetting(value=v):
-                self.tempo = caller.resolve_tempo(v)
-            case ast.KeySetting(value=v):
-                self.key = caller.resolve_key(v)
+            case ast.MeterSetting(meter=meter):
+                self.meter = caller.resolve_meter(meter)
+            case ast.TempoSetting(tempo=tempo):
+                self.tempo = caller.resolve_tempo(tempo)
+            case ast.KeySetting(key=key):
+                self.key = caller.resolve_key(key)
 
     def require_mtr(self) -> Fraction:
         if self.meter is None:
             raise ValueError("Configuration 'meter' is not available at measure")
         return Fraction(self.meter.n, self.meter.d)
 
-    def require_sec(self) -> float:
+    def require_spd(self) -> float:
         if self.tempo is None:
             raise ValueError("Configuration 'tempo' is not available at measure")
         return float(60 / (Fraction(1, 4) * self.tempo.bpm))
@@ -91,20 +91,20 @@ class ActiveConfig:
         arn = ALPHA[aao.alpha] + (aao.accid if aao.accid is not None else 0) + aao.octav * 12
         return arn - srn
 
-    def resolve_meter(self, value: ast.Metre | ast.Inherit) -> ast.Metre | None:
-        if isinstance(value, ast.Inherit):
+    def resolve_meter(self, meter: ast.Metre | ast.Inherit) -> ast.Metre | None:
+        if isinstance(meter, ast.Inherit):
             return self.meter
-        return value
+        return meter
 
-    def resolve_tempo(self, value: ast.Tempo | ast.Inherit) -> ast.Tempo | None:
-        if isinstance(value, ast.Inherit):
+    def resolve_tempo(self, tempo: ast.Tempo | ast.Inherit) -> ast.Tempo | None:
+        if isinstance(tempo, ast.Inherit):
             return self.tempo
-        return value
+        return tempo
 
-    def resolve_key(self, value: ast.Key | ast.Inherit) -> ast.Key | None:
-        if isinstance(value, ast.Inherit):
+    def resolve_key(self, key: ast.Key | ast.Inherit) -> ast.Key | None:
+        if isinstance(key, ast.Inherit):
             return self.key
-        return value
+        return key
 
 
 @dataclass
@@ -175,7 +175,7 @@ def resolve_measure(measure: ast.Measure) -> ResolvedMeasure:
 
     def visit(element: ast.Element, base: Fraction = Fraction(1, 4)) -> Iterable[ResolvedTimedNote]:
         match element:
-            case ast.TimedNote(note=note, time=note_time):
+            case ast.TimedNote(note=note, time=time):
                 match note:
                     case ast.SAO(solfa=solfa, accid=acc, octav=octav):
                         if acc is not None:
@@ -184,20 +184,20 @@ def resolve_measure(measure: ast.Measure) -> ResolvedMeasure:
                         resolved_note = ResolvedSAO(relative=rel)
                     case _:
                         resolved_note = note
-                duration = Fraction(1, 2 ** note_time.und) * (2 - Fraction(1, 2 ** note_time.dot))
+                duration = Fraction(1, 2 ** time.und) * (2 - Fraction(1, 2 ** time.dot))
                 duration *= base
                 yield ResolvedTimedNote(note=resolved_note, duration=duration, origin=element)
-            case ast.Rated(ratio=ratio, inner=inner):
+            case ast.Rated(ratio=ratio, element=child):
                 ratio_n = ratio.n
                 ratio_d = ratio.d if ratio.d is not None else 2 ** (ratio_n.bit_length() - 1)
                 ratio_value = Fraction(ratio_n, ratio_d)
-                yield from visit(inner, base / ratio_value)
-            case ast.Angled(inners=inners):
-                for inner in inners:
-                    yield from visit(inner, base / 2)
-            case ast.Braced(inners=inners):
-                for inner in inners:
-                    yield from visit(inner, base)
+                yield from visit(child, base / ratio_value)
+            case ast.Angled(elements=children):
+                for child in children:
+                    yield from visit(child, base / 2)
+            case ast.Braced(elements=children):
+                for child in children:
+                    yield from visit(child, base)
 
     notes = [note for element in measure.elements for note in visit(element)]
     return ResolvedMeasure(notes=notes, origin=measure)
@@ -206,7 +206,7 @@ def resolve_measure(measure: ast.Measure) -> ResolvedMeasure:
 def resolve_group(
     group: ast.Group,
     bindings: ConfigBindings,
-    path: tuple[str, ...],
+    scope: tuple[str, ...],
     table: DefinitionTable,
 ) -> ResolvedGroup:
     active = bindings.copy()
@@ -216,15 +216,16 @@ def resolve_group(
             active.set(item)
             items.append(item)
         elif isinstance(item, ast.GroupDef):
-            child_path = (*path, item.name)
-            table.reserve(child_path)
-            child = resolve_group(item.group, active.copy(), child_path, table)
-            table.add(child_path, child)
+            inner = (*scope, item.name)
+            table.reserve(inner)
+            child = resolve_group(item.group, active.copy(), inner, table)
+            table.add(inner, child)
         elif isinstance(item, ast.Scope):
-            child = resolve_group(item.group, active.copy(), path, table)
+            child = resolve_group(item.group, active.copy(), scope, table)
             items.append(ResolvedUse(group=child))
         elif isinstance(item, ast.Use):
-            items.append(ResolvedUse(group=table.resolve(item.path, path), origin=item))
+            child = table.resolve(item.path, scope)
+            items.append(ResolvedUse(group=child, origin=item))
         else:
             items.append(resolve_measure(item))
     return ResolvedGroup(bindings=bindings, items=items)
