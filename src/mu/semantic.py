@@ -27,15 +27,15 @@ ALPHA: dict[ast.Alpha, int] = {
 
 
 @dataclass
-class ConfigBindings:
+class CapturedConfig:
     """Configuration captured by a group definition."""
 
     meter: ast.Metre | ast.Inherit = field(default_factory=ast.Inherit)
     tempo: ast.Tempo | ast.Inherit = field(default_factory=ast.Inherit)
     key: ast.Key | ast.Inherit = field(default_factory=ast.Inherit)
 
-    def copy(self) -> "ConfigBindings":
-        return ConfigBindings(meter=self.meter, tempo=self.tempo, key=self.key)
+    def copy(self) -> "CapturedConfig":
+        return CapturedConfig(meter=self.meter, tempo=self.tempo, key=self.key)
 
     def set(self, setting: ast.Setting) -> None:
         match setting:
@@ -46,8 +46,8 @@ class ConfigBindings:
             case ast.KeySetting(key=key):
                 self.key = key
 
-    def resolve(self, caller: "ActiveConfig") -> "ActiveConfig":
-        return ActiveConfig(
+    def resolve(self, caller: "RuntimeConfig") -> "RuntimeConfig":
+        return RuntimeConfig(
             meter=caller.resolve_meter(self.meter),
             tempo=caller.resolve_tempo(self.tempo),
             key=caller.resolve_key(self.key),
@@ -55,14 +55,14 @@ class ConfigBindings:
 
 
 @dataclass
-class ActiveConfig:
+class RuntimeConfig:
     """Configuration currently active while expanding a group."""
 
     meter: ast.Metre | None = None
     tempo: ast.Tempo | None = None
     key: ast.Key | None = None
 
-    def set(self, setting: ast.Setting, caller: "ActiveConfig") -> None:
+    def set(self, setting: ast.Setting, caller: "RuntimeConfig") -> None:
         match setting:
             case ast.MeterSetting(meter=meter):
                 self.meter = caller.resolve_meter(meter)
@@ -135,7 +135,7 @@ class ResolvedUse:
 
 @dataclass
 class ResolvedGroup:
-    bindings: ConfigBindings
+    config: CapturedConfig
     items: "list[ast.Setting | ResolvedMeasure | ResolvedUse]"
 
 
@@ -203,11 +203,11 @@ def resolve_measure(measure: ast.Measure) -> ResolvedMeasure:
 
 def resolve_group(
     group: ast.Group,
-    bindings: ConfigBindings,
+    config: CapturedConfig,
     scope: tuple[str, ...],
     table: DefinitionTable,
 ) -> ResolvedGroup:
-    active = bindings.copy()
+    active = config.copy()
     items: list[ast.Setting | ResolvedMeasure | ResolvedUse] = []
     for item in group.items:
         if isinstance(item, ast.GroupDef):
@@ -226,9 +226,9 @@ def resolve_group(
         else:
             active.set(item)
             items.append(item)
-    return ResolvedGroup(bindings=bindings, items=items)
+    return ResolvedGroup(config=config, items=items)
 
 
 def resolve_music(music: ast.Music) -> ResolvedMusic:
-    root = resolve_group(music.root, ConfigBindings(), (), DefinitionTable())
+    root = resolve_group(music.root, CapturedConfig(), (), DefinitionTable())
     return ResolvedMusic(root=root)

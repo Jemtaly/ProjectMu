@@ -10,8 +10,8 @@ from .tone import FlattenedMusic, Tone, TonePart
 def flatten_music(music: semantic.ResolvedMusic, output: TextIO = sys.stderr) -> FlattenedMusic:
     tones: list[Tone] = []
 
-    def expand(group: semantic.ResolvedGroup, caller: semantic.ActiveConfig, trace: tuple[ast.Use, ...]) -> None:
-        config = group.bindings.resolve(caller)
+    def expand(group: semantic.ResolvedGroup, caller: semantic.RuntimeConfig, trace: tuple[ast.Use, ...]) -> None:
+        config = group.config.resolve(caller)
 
         def warn(message: str, span: ast.TextSpan) -> None:
             output.write(f"\033[1;33mWarning:\033[0m {message}\n")
@@ -45,5 +45,5 @@ def flatten_music(music: semantic.ResolvedMusic, output: TextIO = sys.stderr) ->
                 case _:
                     config.set(item, caller)
 
-    expand(music.root, semantic.ActiveConfig(), ())
+    expand(music.root, semantic.RuntimeConfig(), ())
     return FlattenedMusic(tones=tones)
