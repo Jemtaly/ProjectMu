@@ -210,10 +210,7 @@ def resolve_group(
     active = bindings.copy()
     items: list[ast.Setting | ResolvedMeasure | ResolvedUse] = []
     for item in group.items:
-        if isinstance(item, ast.Setting):
-            active.set(item)
-            items.append(item)
-        elif isinstance(item, ast.GroupDef):
+        if isinstance(item, ast.GroupDef):
             inner = (*scope, item.name)
             table.reserve(inner)
             child = resolve_group(item.group, active.copy(), inner, table)
@@ -224,8 +221,11 @@ def resolve_group(
         elif isinstance(item, ast.Use):
             child = table.resolve(item.path, scope)
             items.append(ResolvedUse(group=child, origin=item))
-        else:
+        elif isinstance(item, ast.Measure):
             items.append(resolve_measure(item))
+        else:
+            active.set(item)
+            items.append(item)
     return ResolvedGroup(bindings=bindings, items=items)
 
 
