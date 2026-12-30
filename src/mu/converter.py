@@ -15,11 +15,11 @@ def flatten_music(music: semantic.ResolvedMusic, output: TextIO = sys.stderr) ->
 
         def warn(message: str, span: ast.TextSpan) -> None:
             output.write(f"\033[1;33mWarning:\033[0m {message}\n")
-            row, col = span.start_row_col()
-            output.write(f"         at {span.source.name}:{row}:{col}\n")
+            rc = span.start.row_col
+            output.write(f"         at {rc}\n")
             for use in trace[::-1]:
-                row, col = use.span.start_row_col()
-                output.write(f"         in use at {use.span.source.name}:{row}:{col}\n")
+                rc = use.span.start.row_col
+                output.write(f"         in use at {rc}\n")
 
         for item in group.items:
             match item:

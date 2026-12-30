@@ -6,38 +6,53 @@ class TextSource:
     name: str
     text: str
 
-    def get_row_col(self, idx: int) -> tuple[int, int]:
-        row = self.text.count("\n", 0, idx) + 1
-        col = idx - (self.text.rfind("\n", 0, idx) + 1) + 1
-        return row, col
 
-    def span(self, start: int, stop: int) -> "TextSpan":
-        return TextSpan(source=self, start=start, stop=stop)
+@dataclass(frozen=True)
+class RowCol:
+    name: str
+    row: int
+    col: int
+
+    def __str__(self) -> str:
+        return f"{self.name}:{self.row}:{self.col}"
 
 
-@dataclass
+@dataclass(frozen=True)
+class TextPosition:
+    source: TextSource
+    idx: int
+
+    @property
+    def row_col(self) -> RowCol:
+        row = self.source.text.count("\n", 0, self.idx) + 1
+        col = self.idx - (self.source.text.rfind("\n", 0, self.idx) + 1) + 1
+        return RowCol(name=self.source.name, row=row, col=col)
+
+
+@dataclass(frozen=True)
 class TextSpan:
     source: TextSource
-    start: int
-    stop: int
+    start_idx: int
+    stop_idx: int
 
-    def start_row_col(self) -> tuple[int, int]:
-        return self.source.get_row_col(self.start)
+    @property
+    def start(self) -> TextPosition:
+        return TextPosition(source=self.source, idx=self.start_idx)
 
-    def stop_row_col(self) -> tuple[int, int]:
-        return self.source.get_row_col(self.stop)
+    @property
+    def stop(self) -> TextPosition:
+        return TextPosition(source=self.source, idx=self.stop_idx)
 
 
 @dataclass
 class ParserError(Exception):
-    _src: TextSource
-    _idx: int
+    _pos: TextPosition
     _exp: dict[str, None]
 
     def __str__(self) -> str:
-        row, col = self._src.get_row_col(self._idx)
+        rc = self._pos.row_col
         expected = ", ".join(self._exp)
-        return f"at row {row}, col {col}: expected one of {{{expected}}}"
+        return f"{rc}: expected one of {{{expected}}}"
 
 
 @dataclass
@@ -48,7 +63,12 @@ class TextBuffer:
     _farthest_idx: int = 0
     _farthest_exp: dict[str, None] = field(default_factory=lambda: {})
 
-    @property
+    def position(self, idx: int) -> TextPosition:
+        return TextPosition(source=self._src, idx=idx)
+
+    def span(self, start: int, stop: int) -> TextSpan:
+        return TextSpan(source=self._src, start_idx=start, stop_idx=stop)
+
     def source(self) -> TextSource:
         return self._src
 
@@ -75,7 +95,6 @@ class TextBuffer:
 
     def create_error(self) -> ParserError:
         return ParserError(
-            _src=self._src,
-            _idx=self._farthest_idx,
+            _pos=self.position(self._farthest_idx),
             _exp=self._farthest_exp,
         )

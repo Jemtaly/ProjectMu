@@ -65,16 +65,16 @@ class Score(Terminal):
             self.output.write("\033[2J")
             self.screen = [""] * height
 
-        row = bisect_right(self.rows, part.origin.span.start, key=lambda r: r.offset) - 1
+        row = bisect_right(self.rows, part.origin.span.start_idx, key=lambda r: r.offset) - 1
         top = max(min(row - height // 2, len(self.rows) - height), 0)
         highlights = [part.origin.span, *(use.span for use in part.trace if use.span.source is source)]
-        highlights = sorted(highlights, key=lambda span: span.start)
+        highlights = sorted(highlights, key=lambda span: span.start_idx)
         for i, r in enumerate(self.rows[top : top + height]):
             line = ""
             cursor = 0
             for selected in highlights:
-                start = max(selected.start - r.offset, cursor)
-                stop = min(selected.stop - r.offset, len(r.chars))
+                start = max(selected.start_idx - r.offset, cursor)
+                stop = min(selected.stop_idx - r.offset, len(r.chars))
                 if start < stop:
                     prefix = "".join(r.chars[cursor:start])
                     active = "".join(r.chars[start:stop])
