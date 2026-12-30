@@ -147,15 +147,10 @@ class ResolvedMusic:
 @dataclass
 class DefinitionTable:
     by_path: dict[tuple[str, ...], ResolvedGroup] = field(default_factory=lambda: {})
-    declared_paths: set[tuple[str, ...]] = field(default_factory=lambda: set())
-
-    def reserve(self, path: tuple[str, ...]) -> None:
-        if path in self.declared_paths:
-            raise ValueError(f"Duplicate group name: {'.'.join(path)}")
-        self.declared_paths.add(path)
 
     def add(self, path: tuple[str, ...], group: ResolvedGroup) -> None:
-        self.by_path[path] = group
+        if self.by_path.setdefault(path, group) is not group:
+            raise ValueError(f"Duplicate group name: {'.'.join(path)}")
 
     def resolve(self, path: tuple[str, ...], scope: tuple[str, ...]) -> ResolvedGroup:
         while True:
@@ -212,7 +207,6 @@ def resolve_group(
     for item in group.items:
         if isinstance(item, ast.GroupDef):
             inner = (*scope, item.name)
-            table.reserve(inner)
             child = resolve_group(item.group, active.copy(), inner, table)
             table.add(inner, child)
         elif isinstance(item, ast.Scope):
