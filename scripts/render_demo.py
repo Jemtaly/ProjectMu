@@ -14,6 +14,7 @@ from mu.source import TextBuffer, TextSource
 from mu.parser import parse_music
 from mu.semantic import resolve_music
 from mu.converter import flatten_music
+from mu.diagnostics import StreamWarningReporter
 from mu.tone import FlattenedMusic
 from mu.audio import AudioSettings
 from mu.terminal import BufferConsole, Console, TerminalFactory
@@ -182,11 +183,12 @@ def main() -> None:
     name = file.name
     text = file.read_text(encoding="utf-8")
     source = TextSource(name=name, text=text)
+    output = io.StringIO()
+    warnings = StreamWarningReporter(output)
     parsed_music = parse_music(TextBuffer(source))
     resolved_music = resolve_music(parsed_music)
-    buffer = io.StringIO()
-    flattened_music = flatten_music(resolved_music, buffer)
-    warnings = "" if args.ignore_warnings else buffer.getvalue()
+    flattened_music = flatten_music(resolved_music, warnings)
+    warnings = "" if args.ignore_warnings else output.getvalue()
 
     try:
         shown_filename = file.relative_to(ROOT).as_posix()

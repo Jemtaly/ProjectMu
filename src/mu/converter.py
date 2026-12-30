@@ -1,25 +1,47 @@
-import sys
+from dataclasses import dataclass
 from fractions import Fraction
-from typing import TextIO
+from typing import Iterable
 
 from . import ast
 from . import semantic
+from .diagnostics import DiagnosticWarning, WarningReporter
+from .source import TextSpan
 from .tone import FlattenedMusic, Tone, TonePart
 
 
-def flatten_music(music: semantic.ResolvedMusic, output: TextIO = sys.stderr) -> FlattenedMusic:
+@dataclass(frozen=True)
+class TracedWarning(DiagnosticWarning):
+    span: TextSpan
+    trace: tuple[ast.Use, ...]
+
+    def details(self) -> Iterable[str]:
+        rc = self.span.start.row_col
+        yield f"at {rc}"
+        for use in reversed(self.trace):
+            rc = use.span.start.row_col
+            yield f"in use at {rc}"
+
+
+@dataclass(frozen=True)
+class LeadingTieWarning(TracedWarning):
+    def message(self) -> str:
+        return "A tied note is found at the beginning of the score, which is considered as a rest"
+
+
+@dataclass(frozen=True)
+class MeasureDurationWarning(TracedWarning):
+    mtr: Fraction
+    ctr: Fraction
+
+    def message(self) -> str:
+        return f"Measure has wrong time signature, expected {self.mtr}, got {self.ctr}"
+
+
+def flatten_music(music: semantic.ResolvedMusic, warnings: WarningReporter) -> FlattenedMusic:
     tones: list[Tone] = []
 
     def expand(group: semantic.ResolvedGroup, caller: semantic.RuntimeConfig, trace: tuple[ast.Use, ...]) -> None:
         config = group.config.resolve(caller)
-
-        def warn(message: str, span: ast.TextSpan) -> None:
-            output.write(f"\033[1;33mWarning:\033[0m {message}\n")
-            rc = span.start.row_col
-            output.write(f"         at {rc}\n")
-            for use in trace[::-1]:
-                rc = use.span.start.row_col
-                output.write(f"         in use at {rc}\n")
 
         for item in group.items:
             match item:
@@ -36,12 +58,12 @@ def flatten_music(music: semantic.ResolvedMusic, output: TextIO = sys.stderr) ->
                         elif isinstance(timed_note.note, ast.Rest):
                             tones.append(Tone(pitch=None))
                         elif len(tones) == 0:
-                            warn("A tied note is found at the beginning of the score, which is considered as a rest", timed_note.origin.span)
+                            warnings.report(LeadingTieWarning(span=timed_note.origin.span, trace=trace))
                             tones.append(Tone(pitch=None))
                         tones[-1].extend(TonePart(timed_note.duration * spd, trace, timed_note.origin))
                         ctr += timed_note.duration
                     if ctr != mtr:
-                        warn(f"Measure has wrong time signature, expected {mtr}, got {ctr}", origin.span)
+                        warnings.report(MeasureDurationWarning(span=origin.span, trace=trace, mtr=mtr, ctr=ctr))
                 case _:
                     config.set(item, caller)
 

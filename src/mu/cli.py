@@ -1,10 +1,12 @@
 import argparse
+import sys
 from pathlib import Path
 
 from .source import TextBuffer, TextSource
 from .parser import parse_music
 from .semantic import resolve_music
 from .converter import flatten_music
+from .diagnostics import StreamWarningReporter
 from .audio import FUNCS, AudioSettings
 from .terminal import STDOUT
 from .piano import PianoFactory
@@ -46,9 +48,10 @@ def main():
     name = file.name
     text = file.read_text(encoding="utf-8")
     source = TextSource(name=name, text=text)
+    warnings = StreamWarningReporter(sys.stderr)
     parsed_music = parse_music(TextBuffer(source))
     resolved_music = resolve_music(parsed_music)
-    flattened_music = flatten_music(resolved_music)
+    flattened_music = flatten_music(resolved_music, warnings)
 
     settings = audio_settings(args)
     if args.output is not None:

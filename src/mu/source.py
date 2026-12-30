@@ -52,7 +52,7 @@ class ParserError(Exception):
     def __str__(self) -> str:
         rc = self._pos.row_col
         expected = ", ".join(self._exp)
-        return f"{rc}: expected one of {{{expected}}}"
+        return f"at {rc}: expected one of {{{expected}}}"
 
 
 @dataclass
