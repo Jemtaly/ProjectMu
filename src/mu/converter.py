@@ -4,7 +4,7 @@ from typing import Iterable
 
 from . import ast
 from . import semantic
-from .diagnostics import DiagnosticWarning, WarningReporter
+from .diagnostics import DiagnosticWarning, DiagnosticHandler
 from .source import TextSpan
 from .tone import FlattenedMusic, Tone, TonePart
 
@@ -37,7 +37,7 @@ class MeasureDurationWarning(TracedWarning):
         return f"Measure has wrong time signature, expected {self.mtr}, got {self.ctr}"
 
 
-def flatten_music(music: semantic.ResolvedMusic, warnings: WarningReporter) -> FlattenedMusic:
+def flatten_music(music: semantic.ResolvedMusic, diag: DiagnosticHandler) -> FlattenedMusic:
     tones: list[Tone] = []
 
     def expand(group: semantic.ResolvedGroup, caller: semantic.RuntimeConfig, trace: tuple[ast.Use, ...]) -> None:
@@ -58,12 +58,12 @@ def flatten_music(music: semantic.ResolvedMusic, warnings: WarningReporter) -> F
                         elif isinstance(timed_note.note, ast.Rest):
                             tones.append(Tone(pitch=None))
                         elif len(tones) == 0:
-                            warnings.report(LeadingTieWarning(span=timed_note.origin.span, trace=trace))
+                            diag.report(LeadingTieWarning(span=timed_note.origin.span, trace=trace))
                             tones.append(Tone(pitch=None))
                         tones[-1].extend(TonePart(timed_note.duration * spd, trace, timed_note.origin))
                         ctr += timed_note.duration
                     if ctr != mtr:
-                        warnings.report(MeasureDurationWarning(span=origin.span, trace=trace, mtr=mtr, ctr=ctr))
+                        diag.report(MeasureDurationWarning(span=origin.span, trace=trace, mtr=mtr, ctr=ctr))
                 case _:
                     config.set(item, caller)
 

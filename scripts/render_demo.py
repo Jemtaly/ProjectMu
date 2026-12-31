@@ -14,7 +14,7 @@ from mu.source import TextBuffer, TextSource
 from mu.parser import parse_music
 from mu.semantic import resolve_music
 from mu.converter import flatten_music
-from mu.diagnostics import StreamWarningReporter
+from mu.diagnostics import LEVELS, StreamDiagnosticHandler
 from mu.tone import FlattenedMusic
 from mu.audio import AudioSettings
 from mu.terminal import BufferConsole, Console, TerminalFactory
@@ -78,7 +78,7 @@ class DemoSettings:
         factory: TerminalFactoryType,
         command: str,
         output: Path,
-        warnings: str,
+        diagnostics: str,
     ) -> float:
         with output.open("w", encoding="utf-8", newline="\n") as file:
             header: dict[str, int | dict[str, str]] = {
@@ -102,7 +102,7 @@ class DemoSettings:
             start += self.suffix
             write(start, "\r\n")
             start += self.processing
-            for line in warnings.splitlines():
+            for line in diagnostics.splitlines():
                 write(start, line + "\r\n")
             start += self.delay
             stop = self.transcribe(music, factory, write, start)
@@ -118,12 +118,12 @@ class DemoSettings:
         cast: Path,
         gif: Path,
         video: Path,
-        warnings: str,
+        diagnostics: str,
     ) -> None:
         # Save the audio for the given tones to the specified WAV file
         self.audio.save(music, wave)
         # Save the terminal demo as a cast file and get the start time and duration
-        start = self.save_cast(music, factory, command, cast, warnings)
+        start = self.save_cast(music, factory, command, cast, diagnostics)
         # Render the terminal demo as a GIF using the agg executable
         subprocess.run([
             self.agg,
@@ -165,7 +165,6 @@ def main() -> None:
     mode.add_argument("-s", "--score", dest="view", action="store_const", const="score", help="record score highlighting")
     mode.add_argument("-p", "--piano", dest="view", action="store_const", const="piano", help="record piano display")
     add_audio_arguments(parser)
-    parser.add_argument("--ignore-warnings", action="store_true", help="ignore warnings during rendering")
     parser.add_argument("--output", type=Path, required=True, help="output directory")
     parser.add_argument("--agg", default="agg", help="path to the agg executable")
     parser.add_argument("--ffmpeg", default="ffmpeg", help="path to the ffmpeg executable")
@@ -184,11 +183,11 @@ def main() -> None:
     text = file.read_text(encoding="utf-8")
     source = TextSource(name=name, text=text)
     output = io.StringIO()
-    warnings = StreamWarningReporter(output)
+    diagnostic_handler = StreamDiagnosticHandler(output, level=LEVELS[args.level])
     parsed_music = parse_music(TextBuffer(source))
     resolved_music = resolve_music(parsed_music)
-    flattened_music = flatten_music(resolved_music, warnings)
-    warnings = "" if args.ignore_warnings else output.getvalue()
+    flattened_music = flatten_music(resolved_music, diagnostic_handler)
+    diagnostics = output.getvalue()
 
     try:
         shown_filename = file.relative_to(ROOT).as_posix()
@@ -227,7 +226,7 @@ def main() -> None:
     gif = work / "demo.gif"
     video = work / "demo.mp4"
     factory = PianoFactory if args.view == "piano" else ScoreFactory
-    settings.render(flattened_music, factory, command, wave, cast, gif, video, warnings)
+    settings.render(flattened_music, factory, command, wave, cast, gif, video, diagnostics)
 
 
 if __name__ == "__main__":

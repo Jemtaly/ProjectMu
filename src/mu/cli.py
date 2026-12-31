@@ -6,7 +6,7 @@ from .source import TextBuffer, TextSource
 from .parser import parse_music
 from .semantic import resolve_music
 from .converter import flatten_music
-from .diagnostics import StreamWarningReporter
+from .diagnostics import LEVELS, StreamDiagnosticHandler
 from .audio import FUNCS, AudioSettings
 from .terminal import STDOUT
 from .piano import PianoFactory
@@ -20,6 +20,7 @@ def add_audio_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("-a", "--attack", type=float, default=0.02, help="attack time of the output sound (default: %(default)s)")
     parser.add_argument("-d", "--decay", type=float, default=0.02, help="decay time of the output sound (default: %(default)s)")
     parser.add_argument("-v", "--volume", type=float, default=0.8, help="volume of the output sound (default: %(default)s)")
+    parser.add_argument("-l", "--level", metavar="LEVEL", type=str, choices=LEVELS, default=next(iter(LEVELS)), help="diagnostic level (choices: %(choices)s, default: %(default)s)")
 
 
 def audio_settings(args: argparse.Namespace) -> AudioSettings:
@@ -48,10 +49,10 @@ def main():
     name = file.name
     text = file.read_text(encoding="utf-8")
     source = TextSource(name=name, text=text)
-    warnings = StreamWarningReporter(sys.stderr)
+    diagnostic_handler = StreamDiagnosticHandler(sys.stderr, level=LEVELS[args.level])
     parsed_music = parse_music(TextBuffer(source))
     resolved_music = resolve_music(parsed_music)
-    flattened_music = flatten_music(resolved_music, warnings)
+    flattened_music = flatten_music(resolved_music, diagnostic_handler)
 
     settings = audio_settings(args)
     if args.output is not None:
