@@ -3,6 +3,7 @@ from fractions import Fraction
 from typing import Iterable
 
 from . import ast
+from .diagnostics import DiagnosticHandler
 
 
 SOLFA: dict[ast.Solfa, int] = {
@@ -163,17 +164,19 @@ class DefinitionTable:
         raise ValueError(f"Group not found: {'.'.join(path)}")
 
 
-def resolve_measure(measure: ast.Measure) -> ResolvedMeasure:
-    accid: dict[ast.Solfa, int] = {solfa: 0 for solfa in SOLFA}
+class MeasureResolveContext:
+    def __init__(self, diags: DiagnosticHandler) -> None:
+        self._diags = diags
+        self._accid: dict[ast.Solfa, int] = {solfa: 0 for solfa in SOLFA}
 
-    def visit(element: ast.Element, base: Fraction = Fraction(1, 4)) -> Iterable[ResolvedTimedNote]:
+    def resolve_element(self, element: ast.Element, base: Fraction = Fraction(1, 4)) -> Iterable[ResolvedTimedNote]:
         match element:
             case ast.TimedNote(note=note, time=time):
                 match note:
                     case ast.SAO(solfa=solfa, accid=acc, octav=octav):
                         if acc is not None:
-                            accid[solfa] = acc
-                        rel = SOLFA[solfa] + accid[solfa] + octav * 12
+                            self._accid[solfa] = acc
+                        rel = SOLFA[solfa] + self._accid[solfa] + octav * 12
                         resolved_note = ResolvedSAO(relative=rel)
                     case _:
                         resolved_note = note
@@ -184,45 +187,52 @@ def resolve_measure(measure: ast.Measure) -> ResolvedMeasure:
                 ratio_n = ratio.n
                 ratio_d = ratio.d if ratio.d is not None else 2 ** (ratio_n.bit_length() - 1)
                 ratio_value = Fraction(ratio_n, ratio_d)
-                yield from visit(child, base / ratio_value)
+                yield from self.resolve_element(child, base / ratio_value)
             case ast.Angled(elements=children):
-                for child in children:
-                    yield from visit(child, base / 2)
+                yield from self.resolve_elements(children, base / 2)
             case ast.Braced(elements=children):
-                for child in children:
-                    yield from visit(child, base)
+                yield from self.resolve_elements(children, base)
 
-    notes = [note for element in measure.elements for note in visit(element)]
-    return ResolvedMeasure(notes=notes, origin=measure)
-
-
-def resolve_group(
-    group: ast.Group,
-    config: CapturedConfig,
-    scope: tuple[str, ...],
-    table: DefinitionTable,
-) -> ResolvedGroup:
-    active = config.copy()
-    items: list[ast.Setting | ResolvedMeasure | ResolvedUse] = []
-    for item in group.items:
-        if isinstance(item, ast.GroupDef):
-            inner = (*scope, item.name)
-            child = resolve_group(item.group, active.copy(), inner, table)
-            table.add(inner, child)
-        elif isinstance(item, ast.Scope):
-            child = resolve_group(item.group, active.copy(), scope, table)
-            items.append(ResolvedUse(group=child))
-        elif isinstance(item, ast.Use):
-            child = table.resolve(item.path, scope)
-            items.append(ResolvedUse(group=child, origin=item))
-        elif isinstance(item, ast.Measure):
-            items.append(resolve_measure(item))
-        else:
-            active.set(item)
-            items.append(item)
-    return ResolvedGroup(config=config, items=items)
+    def resolve_elements(self, elements: list[ast.Element], base: Fraction = Fraction(1, 4)) -> Iterable[ResolvedTimedNote]:
+        for element in elements:
+            yield from self.resolve_element(element, base)
 
 
-def resolve_music(music: ast.Music) -> ResolvedMusic:
-    root = resolve_group(music.root, CapturedConfig(), (), DefinitionTable())
+class MusicResolveContext:
+    def __init__(self, diags: DiagnosticHandler) -> None:
+        self._diags = diags
+        self._table = DefinitionTable()
+
+    def resolve_group(
+        self,
+        group: ast.Group,
+        config: CapturedConfig,
+        scope: tuple[str, ...],
+    ) -> ResolvedGroup:
+        active = config.copy()
+        items: list[ast.Setting | ResolvedMeasure | ResolvedUse] = []
+        for item in group.items:
+            if isinstance(item, ast.GroupDef):
+                inner = (*scope, item.name)
+                child = self.resolve_group(item.group, active.copy(), inner)
+                self._table.add(inner, child)
+            elif isinstance(item, ast.Scope):
+                child = self.resolve_group(item.group, active.copy(), scope)
+                items.append(ResolvedUse(group=child))
+            elif isinstance(item, ast.Use):
+                child = self._table.resolve(item.path, scope)
+                items.append(ResolvedUse(group=child, origin=item))
+            elif isinstance(item, ast.Measure):
+                element_resolver = MeasureResolveContext(self._diags)
+                notes = list(element_resolver.resolve_elements(item.elements))
+                items.append(ResolvedMeasure(notes=notes, origin=item))
+            else:
+                active.set(item)
+                items.append(item)
+        return ResolvedGroup(config=config, items=items)
+
+
+def resolve_music(music: ast.Music, diags: DiagnosticHandler) -> ResolvedMusic:
+    ctx = MusicResolveContext(diags)
+    root = ctx.resolve_group(music.root, CapturedConfig(), ())
     return ResolvedMusic(root=root)

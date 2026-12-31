@@ -2,7 +2,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from .source import TextBuffer, TextSource
+from .source import TextSource
 from .parser import parse_music
 from .semantic import resolve_music
 from .converter import flatten_music
@@ -49,10 +49,10 @@ def main():
     name = file.name
     text = file.read_text(encoding="utf-8")
     source = TextSource(name=name, text=text)
-    diagnostic_handler = StreamDiagnosticHandler(sys.stderr, level=LEVELS[args.level])
-    parsed_music = parse_music(TextBuffer(source))
-    resolved_music = resolve_music(parsed_music)
-    flattened_music = flatten_music(resolved_music, diagnostic_handler)
+    diags = StreamDiagnosticHandler(sys.stderr, level=LEVELS[args.level])
+    parsed_music = parse_music(source, diags)
+    resolved_music = resolve_music(parsed_music, diags)
+    flattened_music = flatten_music(resolved_music, diags)
 
     settings = audio_settings(args)
     if args.output is not None:

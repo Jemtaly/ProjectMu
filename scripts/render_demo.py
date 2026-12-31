@@ -10,7 +10,7 @@ from typing import Callable
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from mu.source import TextBuffer, TextSource
+from mu.source import TextSource
 from mu.parser import parse_music
 from mu.semantic import resolve_music
 from mu.converter import flatten_music
@@ -183,10 +183,10 @@ def main() -> None:
     text = file.read_text(encoding="utf-8")
     source = TextSource(name=name, text=text)
     output = io.StringIO()
-    diagnostic_handler = StreamDiagnosticHandler(output, level=LEVELS[args.level])
-    parsed_music = parse_music(TextBuffer(source))
-    resolved_music = resolve_music(parsed_music)
-    flattened_music = flatten_music(resolved_music, diagnostic_handler)
+    diags = StreamDiagnosticHandler(output, level=LEVELS[args.level])
+    parsed_music = parse_music(source, diags)
+    resolved_music = resolve_music(parsed_music, diags)
+    flattened_music = flatten_music(resolved_music, diags)
     diagnostics = output.getvalue()
 
     try:

@@ -1,5 +1,6 @@
 from . import ast
-from .source import ParserError, TextBuffer
+from .diagnostics import DiagnosticHandler
+from .source import ParserError, TextBuffer, TextSource
 
 
 ###################
@@ -7,7 +8,8 @@ from .source import ParserError, TextBuffer
 ###################
 
 
-def parse_music(buff: TextBuffer) -> ast.Music:
+def parse_music(src: TextSource, diags: DiagnosticHandler) -> ast.Music:
+    buff = TextBuffer(src)
     root = parse_group(buff)
     parse_eof(buff)
     return ast.Music(root=root)
