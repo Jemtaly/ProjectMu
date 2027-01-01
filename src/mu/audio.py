@@ -42,9 +42,17 @@ class AudioSettings:
         secs = tone.total_secs
         samples = self.sample_count(tone)
         fw = np.linspace(0, secs, samples)
-        bw = np.linspace(secs, 0, samples)
+        envelope = np.ones_like(fw)
+        if self.attack > 0:
+            np.fmin(envelope, fw / self.attack, out=envelope)
+        if self.decay > 0:
+            bw = np.linspace(secs, 0, samples)
+            np.fmin(envelope, bw / self.decay, out=envelope)
+
         freq = 440.0 * 2 ** (tone.pitch / 12) if tone.pitch is not None else 0.0
-        data = self.func(fw, freq) * np.fmin(np.fmin(fw / self.attack, bw / self.decay), 1.0) * self.volume
+        data = self.func(fw, freq) * envelope * self.volume
+        # Harmonic sums can overshoot full scale even at unit volume.
+        np.clip(data, -1.0, 1.0, out=data)
         return (np.int16(data * 32767) if self.sw == 2 else np.uint8(data * 127 + 128)).tobytes()
 
     def save(self, music: FlattenedMusic, output: Path) -> None:
